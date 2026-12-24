@@ -1,9 +1,9 @@
-// メインゲームループ・正方形アリーナ（ARENA_HALF = 260）・高難易度強敵（アサシン忍者・死霊術師・レーザー砲台メカ）
+// メインゲームループ・正方形アリーナ（ARENA_HALF = 450）・全10武器の専用必殺技（ULT）対応
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-const ARENA_HALF = 450; // 画面の約2倍四方（-450 〜 +450）のちょうど良い正方形アリーナ
+const ARENA_HALF = 450; // 画面の約2倍四方のちょうど良い正方形アリーナ
 
 let gameState = 'lobby';
 let gameMode = 'normal';
@@ -40,7 +40,10 @@ let skillState = {};
 let evoState = {};
 
 const keys = {};
-window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space' && gameState === 'playing' && !isPaused) activateWeaponUlt();
+});
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 let touchStart = null, touchCurrent = null;
@@ -56,6 +59,19 @@ canvas.addEventListener('pointermove', e => {
   touchCurrent = { x: e.clientX - rect.left, y: e.clientY - rect.top };
 });
 window.addEventListener('pointerup', () => { touchStart = null; touchCurrent = null; });
+
+const WEAPON_ULTS = {
+  kunai: { name: '影分身・千本手裏剣', icon: '🥷' },
+  katana: { name: '居合・次元斬', icon: '⛩️' },
+  shotgun: { name: '地獄のガトリング掃射', icon: '🔥' },
+  revolver: { name: 'デッドアイ・6連必中弾', icon: '🎯' },
+  bat: { name: 'フルスイング・場外HR', icon: '💥' },
+  lightchaser: { name: 'エターナル・光の審判', icon: '🌟' },
+  voidpower: { name: 'ビッグバン・超重力崩壊', icon: '🌌' },
+  chaos: { name: '魂の裁決・魔剣乱舞', icon: '👑' },
+  voidgloves: { name: '覇王・百烈真空拳', icon: '👊' },
+  twinlance: { name: '天罰・星辰隕石落', icon: '🌠' }
+};
 
 function startGame(mode = 'normal') {
   initAudio();
@@ -96,6 +112,8 @@ function startGame(mode = 'normal') {
     attackTimer: 0,
     extraProjectiles: 0,
     magnetRange: 95,
+    ultCharge: 100, // 開幕から1発撃てるサービス仕様
+    ultActiveTimer: 0,
     guardianCount: 0, guardianAngle: 0,
     lightningLv: 0, lightningTimer: 0,
     molotovLv: 0, molotovTimer: 0,
@@ -133,13 +151,126 @@ function startGame(mode = 'normal') {
     drill: false, destroyer: false, boomerang: false, brick: false, soccer: false, forceField: false
   };
 
-  for (let i = 0; i < 6; i++) spawnCrate();
+  for (let i = 0; i < 8; i++) spawnCrate();
 
   document.getElementById('lobby-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   document.getElementById('boss-hud').style.display = 'none';
   document.getElementById('rush-banner').style.display = 'none';
+  updateUltUI();
   startBGM();
+}
+
+function updateUltUI() {
+  const btn = document.getElementById('ult-btn');
+  const iconEl = document.getElementById('ult-icon');
+  const labelEl = document.getElementById('ult-label');
+  if (!btn || !player.weaponId) return;
+
+  const info = WEAPON_ULTS[player.weaponId] || { icon: '🔥' };
+  iconEl.innerText = info.icon;
+  const pct = Math.min(100, Math.floor(player.ultCharge));
+  if (pct >= 100) {
+    btn.classList.add('ready');
+    labelEl.innerText = '必殺発動！';
+  } else {
+    btn.classList.remove('ready');
+    labelEl.innerText = `ULT ${pct}%`;
+  }
+}
+
+// 全10武器の専用必殺技（ULT）発動処理
+function activateWeaponUlt() {
+  if (gameState !== 'playing' || isPaused || isGameOver || player.ultCharge < 100) return;
+  player.ultCharge = 0;
+  screenFlash = 14;
+  playSE('levelup');
+  updateUltUI();
+
+  const wId = player.weaponId;
+  const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技' };
+  addFloatingText(player.x, player.y - 36, `★${ultInfo.name}★`, '#ffd54f');
+
+  if (wId === 'kunai') {
+    // 影分身・千本手裏剣（360度3ウェーブ超高速クナイ嵐）
+    for (let wave = 0; wave < 3; wave++) {
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        playSE('shoot');
+        for (let i = 0; i < 24; i++) {
+          const a = (Math.PI * 2 / 24) * i + wave * 0.12;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14,
+            radius: 8, dmg: player.baseDamage * 2.2, pierce: 5, life: 60, isKunai: true, color: '#00e5ff'
+          });
+        }
+      }, wave * 160);
+    }
+  } else if (wId === 'katana') {
+    // 居合・次元斬（画面内全敵を斬り裂く特大赤い斬撃波）
+    playSE('boom');
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(255, 23, 68, 0.45)', dmg: player.baseDamage * 6.5, knockback: 35, life: 16, maxLife: 16 });
+  } else if (wId === 'shotgun') {
+    // 地獄のガトリング掃射（3秒間超連射モード）
+    player.ultActiveTimer = 180;
+  } else if (wId === 'revolver') {
+    // デッドアイ・6連必中弾（ボス・エリート優先ロックオン狙撃）
+    const targets = [...enemies].sort((a, b) => (b.isBoss ? 1000 : b.hp) - (a.isBoss ? 1000 : a.hp));
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        playSE('shoot');
+        const t = targets[i % Math.max(1, targets.length)] || getNearestEnemy();
+        const a = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.aimAngle;
+        bullets.push({
+          x: player.x, y: player.y, vx: Math.cos(a) * 18, vy: Math.sin(a) * 18,
+          radius: 10, dmg: player.baseDamage * 5.0, pierce: 8, life: 55, color: '#ffea00'
+        });
+      }, i * 90);
+    }
+  } else if (wId === 'bat') {
+    // フルスイング・場外ホームラン（超巨大衝撃波＋雑魚敵吹っ飛ばし即死）
+    playSE('boom');
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 360, isFullCircle: true, color: 'rgba(255, 213, 79, 0.5)', dmg: player.baseDamage * 7.0, knockback: 90, life: 18, maxLife: 18 });
+  } else if (wId === 'lightchaser') {
+    // エターナル・光の審判（黄金の光剣波を全方位16本放射）
+    playSE('slash');
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * 2 / 16) * i;
+      bullets.push({
+        x: player.x, y: player.y, vx: Math.cos(a) * 13, vy: Math.sin(a) * 13,
+        radius: 38, dmg: player.baseDamage * 4.5, pierce: 99, life: 55, isWave: true, angle: a, color: '#ffd54f'
+      });
+    }
+  } else if (wId === 'voidpower') {
+    // ビッグバン・超重力崩壊（特大ブラックホール生成）
+    playSE('boom');
+    blackHoles.push({ x: player.x, y: player.y, radius: 185, dmg: player.baseDamage * 5.5, isEvo: true, life: 150 });
+  } else if (wId === 'chaos') {
+    // 魂の裁決・魔剣乱舞（14本の追尾魔剣を一斉召喚）
+    playSE('slash');
+    for (let i = 0; i < 14; i++) {
+      const a = (Math.PI * 2 / 14) * i;
+      bullets.push({
+        x: player.x, y: player.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
+        radius: 12, dmg: player.baseDamage * 4.0, pierce: 10, life: 110, isHomingSword: true, color: '#ff1744'
+      });
+    }
+  } else if (wId === 'voidgloves') {
+    // 覇王・百烈真空拳（3秒間移動速度UP＆超高速衝撃波連打）
+    player.ultActiveTimer = 180;
+  } else if (wId === 'twinlance') {
+    // 天罰・星辰隕石落（光と闇の槍が30本降り注ぎ画面全体を殲滅）
+    playSE('boom');
+    for (let i = 0; i < 30; i++) {
+      const a = (Math.PI * 2 / 30) * i;
+      bullets.push({
+        x: player.x, y: player.y, vx: Math.cos(a) * 15, vy: Math.sin(a) * 15,
+        radius: 14, dmg: player.baseDamage * 5.0, pierce: 99, life: 60, isLance: true, angle: a, color: i % 2 === 0 ? '#00e5ff' : '#d500f9'
+      });
+    }
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 320, isFullCircle: true, color: 'rgba(0, 229, 255, 0.35)', dmg: player.baseDamage * 5.5, knockback: 40, life: 16, maxLife: 16 });
+  }
 }
 
 function returnHome() {
@@ -157,8 +288,6 @@ function quitToHome() {
   saveGame();
   returnHome();
 }
-
-// 正方形アリーナの四方の壁から押し寄せる大群ラッシュ
 function triggerHordeRush() {
   playSE('boom');
   const banner = document.getElementById('rush-banner');
@@ -186,14 +315,12 @@ function triggerHordeRush() {
   }
 }
 
-// 高難易度強敵スポーン（アサシン忍者・死霊術師・レーザー砲台メカ・重装甲シールド・自爆ボマー）
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
-  const stageMult = 1 + (selectedStage - 1) * 0.75; // 高ステージ倍率アップ
+  const stageMult = 1 + (selectedStage - 1) * 0.75;
   const timeMult = 1 + (elapsedSec / 20);
   const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
 
-  // 正方形アリーナの4辺（壁際）から出現
   const side = Math.floor(Math.random() * 4);
   let rx = (Math.random() - 0.5) * (ARENA_HALF * 1.85);
   let ry = (Math.random() - 0.5) * (ARENA_HALF * 1.85);
@@ -207,11 +334,11 @@ function spawnEnemy() {
   let isElite = false;
 
   if (elapsedSec > 18 && r < 0.09) { kind = 'shield'; isElite = true; }
-  else if (elapsedSec > 15 && r < 0.22) { kind = 'ninja'; }     // アサシン忍者（高速ワープ）
-  else if (elapsedSec > 25 && r < 0.34) { kind = 'laserBot'; }  // レーザー砲台メカ（極太ビーム）
-  else if (elapsedSec > 30 && r < 0.45) { kind = 'necro'; }     // 死霊術師（召喚＋弾幕）
-  else if (elapsedSec > 12 && r < 0.58) { kind = 'shield'; }    // 重装甲シールド
-  else if (elapsedSec > 20 && r < 0.70) { kind = 'bomber'; }    // 自爆ボマー
+  else if (elapsedSec > 15 && r < 0.22) { kind = 'ninja'; }
+  else if (elapsedSec > 25 && r < 0.34) { kind = 'laserBot'; }
+  else if (elapsedSec > 30 && r < 0.45) { kind = 'necro'; }
+  else if (elapsedSec > 12 && r < 0.58) { kind = 'shield'; }
+  else if (elapsedSec > 20 && r < 0.70) { kind = 'bomber'; }
   else if (elapsedSec > 10 && r < 0.82) { kind = 'charger'; }
 
   let baseHp = 55;
@@ -248,7 +375,7 @@ function spawnBoss(isFinal) {
   bossArena = true;
 
   enemies.push({
-    x: 0, y: -ARENA_HALF + 55,
+    x: 0, y: -ARENA_HALF + 65,
     kind: isFinal ? 'finalBoss' : 'midBoss',
     isBoss: true, isFinalBoss: isFinal, isElite: false,
     radius: isFinal ? 46 : 36,
@@ -264,8 +391,8 @@ function spawnBoss(isFinal) {
 }
 
 function spawnCrate() {
-  const rx = (Math.random() - 0.5) * (ARENA_HALF * 1.6);
-  const ry = (Math.random() - 0.5) * (ARENA_HALF * 1.6);
+  const rx = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
+  const ry = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
   crates.push({ x: rx, y: ry, radius: 18, hp: 20, hitFlash: 0 });
 }
 
@@ -315,11 +442,13 @@ function hitCratesAt(x, y, r, dmg) {
     }
   }
 }
+
 function update() {
   if (gameState !== 'playing' || isPaused || isGameOver) return;
   frameCount++;
   playFrames++;
   if (screenFlash > 0) screenFlash--;
+  if (player.ultActiveTimer > 0) player.ultActiveTimer--;
 
   const elapsedSec = Math.floor(playFrames / 60);
 
@@ -362,17 +491,16 @@ function update() {
     player.walkCycle = 0;
   }
 
-  player.x += dx * player.speed;
-  player.y += dy * player.speed;
+  const moveSpd = (player.ultActiveTimer > 0 && player.weaponId === 'voidgloves') ? player.speed * 1.45 : player.speed;
+  player.x += dx * moveSpd;
+  player.y += dy * moveSpd;
 
-  // 正方形アリーナ（上下左右 -ARENA_HALF 〜 +ARENA_HALF）の壁当たり判定
   const maxPlayerPos = ARENA_HALF - player.radius;
   if (player.x < -maxPlayerPos) player.x = -maxPlayerPos;
   if (player.x > maxPlayerPos) player.x = maxPlayerPos;
   if (player.y < -maxPlayerPos) player.y = -maxPlayerPos;
   if (player.y > maxPlayerPos) player.y = maxPlayerPos;
 
-  // マスター・ヤン（パンダ）固有スキル：気功波連弾
   if (saveData.selectedSurvivor === 'yang' && frameCount % 75 === 0) {
     const t = getNearestEnemy();
     if (t) {
@@ -387,7 +515,6 @@ function update() {
     }
   }
 
-  // 相棒ペットの追従と攻撃
   if (petObj) {
     const targetX = Math.max(-maxPlayerPos, Math.min(maxPlayerPos, player.x - player.facing * 26));
     const targetY = Math.max(-maxPlayerPos, Math.min(maxPlayerPos, player.y + 14));
@@ -419,7 +546,6 @@ function update() {
     }
   }
 
-  // 高難易度スポーン間隔（序盤からテンポよく敵が押し寄せる）
   const baseRate = gameMode === 'hyper' ? 18 : 28;
   const spawnRate = finalBossSpawned ? 45 : Math.max(7, baseRate - Math.floor(elapsedSec / 6));
   if (frameCount % spawnRate === 0 && enemies.length < 120) spawnEnemy();
@@ -427,9 +553,12 @@ function update() {
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
-  // 全10種メイン武器攻撃
+  // 必殺技持続バフ中はクールダウンを極限まで短縮（ガトリング掃射・百烈真空拳）
+  const activeCd = (player.ultActiveTimer > 0 && ['shotgun', 'voidgloves'].includes(player.weaponId))
+    ? 6 : player.attackCooldown;
+
   player.attackTimer++;
-  if (player.attackTimer >= player.attackCooldown) {
+  if (player.attackTimer >= activeCd) {
     const target = getNearestEnemy();
     const fireAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.aimAngle;
 
@@ -457,15 +586,16 @@ function update() {
         }
       } else if (player.weaponId === 'voidgloves') {
         playSE('slash');
+        const isUlt = player.ultActiveTimer > 0;
         slashes.push({
           x: player.x, y: player.y, angle: fireAngle,
-          radius: (isMainEvo ? 140 : 105) + player.extraProjectiles * 10,
-          color: 'rgba(255, 23, 68, 0.42)',
-          dmg: player.baseDamage * (isMainEvo ? 1.5 : 1), knockback: 26, life: 10, maxLife: 10
+          radius: (isUlt ? 175 : (isMainEvo ? 140 : 105)) + player.extraProjectiles * 10,
+          color: isUlt ? 'rgba(255, 213, 79, 0.5)' : 'rgba(255, 23, 68, 0.42)',
+          dmg: player.baseDamage * (isUlt ? 1.8 : (isMainEvo ? 1.5 : 1)), knockback: 26, life: 10, maxLife: 10
         });
         bullets.push({
           x: player.x, y: player.y, vx: Math.cos(fireAngle) * 12, vy: Math.sin(fireAngle) * 12,
-          radius: isMainEvo ? 32 : 22, dmg: player.baseDamage * 0.85, pierce: 99, life: 32, isWave: true, angle: fireAngle, color: '#ff1744'
+          radius: isUlt ? 38 : (isMainEvo ? 32 : 22), dmg: player.baseDamage * 0.85, pierce: 99, life: 32, isWave: true, angle: fireAngle, color: isUlt ? '#ffd54f' : '#ff1744'
         });
       } else if (player.weaponId === 'kunai') {
         playSE('shoot');
@@ -494,13 +624,14 @@ function update() {
         });
       } else if (player.weaponId === 'shotgun') {
         playSE('shoot');
-        const pellets = (isMainEvo ? 7 : 4) + player.extraProjectiles;
+        const isUlt = player.ultActiveTimer > 0;
+        const pellets = (isUlt ? 8 : (isMainEvo ? 7 : 4)) + player.extraProjectiles;
         for (let i = 0; i < pellets; i++) {
-          const a = fireAngle + (i - (pellets - 1) / 2) * 0.13;
+          const a = fireAngle + (i - (pellets - 1) / 2) * 0.11;
           bullets.push({
-            x: player.x, y: player.y, vx: Math.cos(a) * 10 * spdMult, vy: Math.sin(a) * 10 * spdMult,
-            radius: 5, dmg: player.baseDamage * (isMainEvo ? 1.3 : 1),
-            pierce: isMainEvo ? 2 : 1, life: 34, color: isMainEvo ? '#ff5252' : '#ffd54f'
+            x: player.x, y: player.y, vx: Math.cos(a) * 12 * spdMult, vy: Math.sin(a) * 12 * spdMult,
+            radius: 5, dmg: player.baseDamage * (isUlt ? 1.5 : (isMainEvo ? 1.3 : 1)),
+            pierce: (isUlt || isMainEvo) ? 2 : 1, life: 38, color: isUlt ? '#00e5ff' : (isMainEvo ? '#ff5252' : '#ffd54f')
           });
         }
       } else if (player.weaponId === 'revolver') {
@@ -559,8 +690,6 @@ function update() {
       }
     }
   }
-
-  // ブーメラン＆レンガ
   if (player.boomerangLv > 0) {
     player.boomerangTimer++;
     const cd = evoState.boomerang ? 45 : Math.max(55, 115 - player.boomerangLv * 10);
@@ -606,6 +735,7 @@ function update() {
       }
     }
   }
+
   for (let i = blackHoles.length - 1; i >= 0; i--) {
     const bh = blackHoles[i];
     bh.life--;
@@ -657,7 +787,6 @@ function update() {
     }
   }
 
-  // サッカーボール（正方形アリーナの四方の壁で高速バウンド反射！）
   for (const sb of soccerBalls) {
     const bSpd = sb.isEvo ? 9.5 : 6.5;
     sb.x += sb.vx; sb.y += sb.vy;
@@ -726,7 +855,6 @@ function update() {
     }
   }
 
-  // ドリル（正方形アリーナの四方の壁で反射！）
   for (const d of drills) {
     if (d.isEvo && enemies.length > 0 && frameCount % 25 === 0) {
       const target = enemies[Math.floor(Math.random() * enemies.length)];
@@ -843,7 +971,6 @@ function update() {
 
   for (const c of crates) { if (c.hitFlash > 0) c.hitFlash--; }
 
-  // 敵AI（アサシン忍者ワープ・レーザー砲台メカ極太ビーム・死霊術師召喚・自爆ボマー・凶悪ボス）
   let activeBoss = null;
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -855,7 +982,6 @@ function update() {
     const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
 
-    // 新強敵1：アサシン忍者（瞬間移動ワープ）
     if (e.kind === 'ninja') {
       e.warpTimer++;
       if (e.warpTimer >= 110 && distToPlayer > 90) {
@@ -867,14 +993,12 @@ function update() {
       }
     }
 
-    // 新強敵2：レーザー砲台メカ（照準予告→極太ビーム砲撃）
     if (e.kind === 'laserBot') {
       e.chargeTimer++;
       if (e.chargeTimer < 80) {
-        e.aimAngle = angle; // ロックオン追尾
+        e.aimAngle = angle;
       } else if (e.chargeTimer === 95) {
         playSE('boom');
-        // 直線状に高速レーザー弾を連発
         for (let step = 1; step <= 8; step++) {
           enemyBullets.push({
             x: e.x + Math.cos(e.aimAngle) * step * 35,
@@ -887,7 +1011,6 @@ function update() {
       }
     }
 
-    // 新強敵3：ネクロマンサー（死霊術師：ゾンビ召喚＋3way魔法弾）
     if (e.kind === 'necro') {
       e.shootTimer++;
       if (e.shootTimer >= 150) {
@@ -910,7 +1033,6 @@ function update() {
       }
     }
 
-    // 自爆ボマーのカウントダウン起爆
     if (e.kind === 'bomber') {
       if (distToPlayer < 65 || e.fuseTimer > 0) {
         e.fuseTimer++;
@@ -983,7 +1105,6 @@ function update() {
       e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor;
     }
 
-    // 敵も正方形アリーナの四方の壁の内側に収める
     const wallEnemyPos = ARENA_HALF - e.radius;
     if (e.x < -wallEnemyPos) e.x = -wallEnemyPos;
     if (e.x > wallEnemyPos) e.x = wallEnemyPos;
@@ -1024,7 +1145,6 @@ function update() {
     bossArena = false;
   }
 
-  // 敵弾（正方形アリーナの四方の壁で反射！）
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const eb = enemyBullets[i];
     eb.x += eb.vx; eb.y += eb.vy; eb.life--;
@@ -1040,11 +1160,17 @@ function update() {
     }
   }
 
+  // 敵撃破（必殺技ゲージチャージ付き）
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
       killCount++;
       enemies.splice(i, 1);
+
+      if (player.ultCharge < 100) {
+        player.ultCharge = Math.min(100, player.ultCharge + (e.isElite ? 25 : 2.5));
+        updateUltUI();
+      }
 
       if (e.isFinalBoss) {
         bossArena = false;
