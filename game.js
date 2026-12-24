@@ -3,7 +3,7 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-const ARENA_HALF = 260; // 上下左右ともに -260 〜 +260 のコンパクトな正方形バトルフィールド
+const ARENA_HALF = 450; // 画面の約2倍四方（-450 〜 +450）のちょうど良い正方形アリーナ
 
 let gameState = 'lobby';
 let gameMode = 'normal';
