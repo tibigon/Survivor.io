@@ -7,6 +7,10 @@ const SKILL_DEFS = {
     apply: () => { player.droneALv += 1; } },
   droneB: { id: 'droneB', cat: 'weapon', title: 'タイプBドローン', maxLv: 5, icon: '🛰️', pairIcon: '🛸', desc: '黒ミサイルを連射（タイプA★5と合体で破壊者に進化）',
     apply: () => { player.droneBLv += 1; } },
+  boomerang: { id: 'boomerang', cat: 'weapon', title: 'ブーメラン', maxLv: 5, icon: '🪃', pairIcon: '🧲', desc: '敵を貫通して手元に戻る（★5＋磁石で磁力ダーツ進化）',
+    apply: () => { player.boomerangLv += 1; } },
+  brick: { id: 'brick', cat: 'weapon', title: 'レンガ', maxLv: 5, icon: '🧱', pairIcon: '❤️', desc: '頭上に投げて落下ダメージ（★5＋フィットネスでダンベル進化）',
+    apply: () => { player.brickLv += 1; } },
   soccer: { id: 'soccer', cat: 'weapon', title: 'サッカーボール', maxLv: 5, icon: '⚽', pairIcon: '👟', desc: '敵に当たって跳ね回る（★5＋スポーツ靴で量子ボール進化）',
     apply: () => { player.soccerLv += 1; spawnSoccerBall(); } },
   forceField: { id: 'forceField', cat: 'weapon', title: 'フォースフィールド', maxLv: 5, icon: '🟢', pairIcon: '❤️', desc: '周囲の敵に継続ダメージ（★5＋フィットネスで死神の領域進化）',
@@ -20,6 +24,7 @@ const SKILL_DEFS = {
   drill: { id: 'drill', cat: 'weapon', title: 'ドリルショット', maxLv: 5, icon: '🔩', pairIcon: '🚀', desc: '飛び回り敵を貫通（★5＋推進器でホイッスル進化）',
     apply: () => { player.drillLv += 1; spawnDrill(); } },
 
+  // 補助スキル（パッシブ）
   rapid: { id: 'rapid', cat: 'passive', title: 'エネルギー弾倉', maxLv: 5, icon: '🔋', desc: '攻撃クールダウンが 12% 短縮',
     apply: () => { player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.88)); } },
   might: { id: 'might', cat: 'passive', title: '強力弾頭', maxLv: 5, icon: '💥', desc: '全攻撃ダメージが +20% アップ',
@@ -57,6 +62,20 @@ function getAvailableEvolutions() {
       id: 'evo_destroyer', cat: 'evo', title: '【合体EVO】破壊者', icon: '🤖',
       desc: 'AとBが合体！ミサイルの雨を降らせる最強ドローンへ進化！',
       apply: () => { evoState.destroyer = true; skillState.droneB = 0; player.droneBLv = 0; }
+    });
+  }
+  if (skillState.boomerang >= 5 && skillState.magnet >= 1 && !evoState.boomerang) {
+    evos.push({
+      id: 'evo_boomerang', cat: 'evo', title: '【EVO】磁力ダーツ', icon: '🔯',
+      desc: '周囲を高速回転しながら広がる巨大手裏剣へ進化！',
+      apply: () => { evoState.boomerang = true; }
+    });
+  }
+  if (skillState.brick >= 5 && skillState.heart >= 1 && !evoState.brick) {
+    evos.push({
+      id: 'evo_brick', cat: 'evo', title: '【EVO】1トンダンベル', icon: '🏋️',
+      desc: '8方向へ巨大な鉄アレイを飛ばしてすべてを粉砕！',
+      apply: () => { evoState.brick = true; }
     });
   }
   if (skillState.soccer >= 5 && skillState.sportShoes >= 1 && !evoState.soccer) {
@@ -124,7 +143,6 @@ function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
     return true;
   });
 
-  // 所持中のスキルを優先して出やすくする重み付けソート
   const weighted = [...available].sort((a, b) => {
     const scoreA = (skillState[a.id] > 0 ? 0.55 : 0) + Math.random();
     const scoreB = (skillState[b.id] > 0 ? 0.55 : 0) + Math.random();
@@ -196,7 +214,7 @@ function startChestRoulette() {
   }
 
   rouletteResultSkill = candidates[Math.floor(Math.random() * candidates.length)];
-  const spinIcons = ['⚔️', '🤖', '⚽', '🟢', '🥏', '⚡', '🍾', '🔩'];
+  const spinIcons = ['⚔️', '🤖', '🪃', '🧱', '⚽', '🟢', '🥏', '⚡'];
   let ticks = 0;
 
   const timer = setInterval(() => {
@@ -231,7 +249,7 @@ function openPauseModal() {
   wGrid.innerHTML = ''; pGrid.innerHTML = '';
 
   const wp = GEAR_MASTER[player.weaponId];
-  const weaponKeys = ['mainWeapon', 'droneA', 'droneB', 'soccer', 'forceField', 'guardian', 'lightning', 'molotov', 'drill'];
+  const weaponKeys = ['mainWeapon', 'droneA', 'droneB', 'boomerang', 'brick', 'soccer', 'forceField', 'guardian', 'lightning', 'molotov', 'drill'];
   let wCount = 0;
   weaponKeys.forEach(k => {
     if (skillState[k] > 0) {
@@ -260,9 +278,9 @@ function openPauseModal() {
     <b>【イボルブ進化レシピ（武器★5＋対応ペア★1以上）】</b><br>
     ・${wp.icon}${wp.name} ＋ ${SKILL_DEFS[wp.evoPair].icon}${SKILL_DEFS[wp.evoPair].title} → <b>${wp.evoIcon}${wp.evoName}</b><br>
     ・🛸ドローンA(★5) ＋ 🛰️ドローンB(★5) → <b>🤖破壊者（合体）</b><br>
+    ・🪃ブーメラン ＋ 🧲磁石 → <b>🔯磁力ダーツ</b> ／ 🧱レンガ ＋ ❤️HP → <b>🏋️ダンベル</b><br>
     ・⚽サッカー ＋ 👟靴 → <b>🔮量子ボール</b> ／ 🟢結界 ＋ ❤️HP → <b>🟣死神の領域</b><br>
-    ・🥏円盤 ＋ 🔋弾倉 → <b>🔥ディフェンサー</b> ／ ⚡落雷 ＋ 🧲磁石 → <b>🌩️サンダー</b><br>
-    ・🍾火炎瓶 ＋ 🛢️債券 → <b>🔵インフェルノ</b> ／ 🔩ドリル ＋ 🚀推進 → <b>☄️ホイッスル</b>
+    ・🥏円盤 ＋ 🔋弾倉 → <b>🔥ディフェンサー</b> ／ ⚡落雷 ＋ 🧲磁石 → <b>🌩️サンダー</b>
   `;
   document.getElementById('pause-modal').style.display = 'flex';
 }
