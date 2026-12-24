@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Mini Survivor EVOLVE</title>
+  <title>Mini Survivor GRAND</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,84 +11,156 @@
 <div id="game-container">
   <canvas id="gameCanvas" width="450" height="800"></canvas>
 
-  <!-- ホーム画面 -->
-  <div id="home-screen">
+  <!-- 本家風ロビー画面 -->
+  <div id="lobby-screen">
+    <!-- 上部ステータスバー -->
     <div class="top-bar">
       <div class="currency-group">
-        <div class="gem-box">💎 <span id="home-gems">300</span></div>
-        <div class="coin-box">🪙 <span id="home-coins">0</span></div>
+        <div class="gem-box">💎 <span id="ui-gems">500</span></div>
+        <div class="coin-box">🪙 <span id="ui-coins">500</span></div>
       </div>
       <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
     </div>
 
-    <div class="game-logo">
-      <div class="sub-logo">ZOMBIE ROGUELIKE</div>
-      <h1>MINI SURVIVOR</h1>
-    </div>
-
-    <div class="stage-selector">
-      <div class="stage-label">出撃ステージ選択（最高到達: Stage <span id="max-stage-text">1</span>）</div>
-      <div class="stage-nav">
-        <button class="nav-arrow" onclick="changeStage(-1)">◀</button>
-        <div>
-          <div class="stage-num">STAGE <span id="selected-stage-text">1</span></div>
-          <div class="stage-reward" id="stage-reward-text">報酬: 💎150 / 🪙300</div>
+    <!-- タブ1：ショップ（ガチャ） -->
+    <div id="tab-shop" class="lobby-tab" style="display:none;">
+      <div class="tab-header">🛒 サプライショップ</div>
+      <div class="shop-card">
+        <div style="font-size:56px;">🧰</div>
+        <div style="font-weight:900; font-size:18px; color:#ffd54f;">S級軍需品クレート</div>
+        <div style="font-size:11px; color:#cfd8dc; margin:4px 0 10px;">武器・防具6部位・ペットが出現！[S級] 8% / [A級] 32% / [B級] 60%</div>
+        <div style="display:flex; gap:8px; width:100%;">
+          <button class="btn-3d btn-gacha1" onclick="pullCrate(1)">1回開封<br>💎 100</button>
+          <button class="btn-3d btn-gacha10" onclick="pullCrate(10)">10連開封<br>💎 900</button>
         </div>
-        <button class="nav-arrow" onclick="changeStage(1)">▶</button>
+      </div>
+      <div id="gacha-log" class="gacha-log-box">ここにガチャ結果が表示されます</div>
+    </div>
+
+    <!-- タブ2：装備・合成・ペット・キャラ -->
+    <div id="tab-equip" class="lobby-tab" style="display:none;">
+      <div class="sub-tabs">
+        <button class="sub-tab-btn active" onclick="switchEquipSub('gear', this)">🎒 装備6部位</button>
+        <button class="sub-tab-btn" onclick="switchEquipSub('merge', this)">⚒️ 合成</button>
+        <button class="sub-tab-btn" onclick="switchEquipSub('pet', this)">🐾 ペット・キャラ</button>
+      </div>
+
+      <!-- サブ：装備6部位 -->
+      <div id="sub-gear" class="equip-sub-view">
+        <div class="gear-paperdoll">
+          <div class="gear-col">
+            <div class="gear-slot" id="slot-weapon" onclick="selectGearSlot('weapon')">🗡️</div>
+            <div class="gear-slot" id="slot-necklace" onclick="selectGearSlot('necklace')">📿</div>
+            <div class="gear-slot" id="slot-gloves" onclick="selectGearSlot('gloves')">🧤</div>
+          </div>
+          <div class="char-preview-box">
+            <div id="preview-char-icon" style="font-size:54px;">🧑</div>
+            <div id="preview-pet-icon" style="font-size:28px; margin-top:-8px;">🐕</div>
+            <div class="total-stats-pill" id="total-power-text">ATK: 100 / HP: 120</div>
+          </div>
+          <div class="gear-col">
+            <div class="gear-slot" id="slot-armor" onclick="selectGearSlot('armor')">🦺</div>
+            <div class="gear-slot" id="slot-belt" onclick="selectGearSlot('belt')">🎗️</div>
+            <div class="gear-slot" id="slot-boots" onclick="selectGearSlot('boots')">👢</div>
+          </div>
+        </div>
+        <div class="inv-scroll-label">所持バッグ（タップで装備）</div>
+        <div class="bag-grid" id="gear-bag-grid"></div>
+      </div>
+
+      <!-- サブ：グレード合成 -->
+      <div id="sub-merge" class="equip-sub-view" style="display:none;">
+        <div style="font-size:12px; color:#ffd54f; text-align:center; margin-bottom:6px;">
+          同じ装備・同じグレードを<b>3つ</b>集めると次のランクへ進化！<br>(白 → 緑 → 青 → 紫 → 金 → 赤)
+        </div>
+        <div class="bag-grid" id="merge-list-grid" style="max-height:380px;"></div>
+      </div>
+
+      <!-- サブ：ペット＆サバイバー選択 -->
+      <div id="sub-pet" class="equip-sub-view" style="display:none;">
+        <div class="inv-scroll-label">操作サバイバー選択</div>
+        <div class="char-select-row" id="char-select-row"></div>
+        <div class="inv-scroll-label" style="margin-top:10px;">相棒ペット選択（バトルで自動共闘）</div>
+        <div class="char-select-row" id="pet-select-row"></div>
       </div>
     </div>
 
-    <div class="equip-panel" id="home-equip-panel">
-      <div class="equip-icon" id="home-weapon-icon">🗡️</div>
-      <div class="equip-text">
-        <div class="equip-label">現在のメイン武器</div>
-        <div class="equip-name" id="home-weapon-name">クナイ</div>
-        <div class="equip-desc" id="home-weapon-desc">近くの敵を自動追尾して高速連射</div>
+    <!-- タブ3：バトル（メインロビー） -->
+    <div id="tab-battle" class="lobby-tab">
+      <div class="game-logo">
+        <div class="sub-logo">ZOMBIE ROGUELIKE</div>
+        <h1>MINI SURVIVOR</h1>
       </div>
+
+      <div class="stage-selector">
+        <div class="stage-label">メインチャプター（最高到達: Stage <span id="max-stage-text">1</span>）</div>
+        <div class="stage-nav">
+          <button class="nav-arrow" onclick="changeStage(-1)">◀</button>
+          <div>
+            <div class="stage-num">STAGE <span id="selected-stage-text">1</span></div>
+            <div class="stage-reward" id="stage-reward-text">クリア報酬: 💎150 / 🪙300</div>
+          </div>
+          <button class="nav-arrow" onclick="changeStage(1)">▶</button>
+        </div>
+      </div>
+
+      <!-- パトロール放置報酬ボックス -->
+      <div class="patrol-box">
+        <div>
+          <div style="font-size:13px; font-weight:900; color:#69f0ae;">🚓 パトロール放置報酬</div>
+          <div style="font-size:11px; color:#cfd8dc;" id="patrol-status-text">蓄積中...</div>
+        </div>
+        <button class="btn-3d btn-patrol" onclick="claimPatrol()">受取</button>
+      </div>
+
+      <button id="play-btn" class="btn-3d" onclick="startGame('normal')">▶ プレイ開始</button>
     </div>
 
-    <!-- キャラ永続強化（タレント）パネル -->
-    <div class="talent-panel">
-      <div class="talent-title">🧬 キャラ永続強化（コイン消費）</div>
-      <div class="talent-grid">
-        <button class="talent-btn" onclick="upgradeTalent('atk')">
-          <span>⚔️ 攻撃力 Lv.<span id="t-atk-lv">1</span></span>
+    <!-- タブ4：タレント永続強化 -->
+    <div id="tab-talent" class="lobby-tab" style="display:none;">
+      <div class="tab-header">🧬 遺伝子タレント強化</div>
+      <div class="talent-list">
+        <button class="talent-row-btn" onclick="upgradeTalent('atk')">
+          <span>⚔️ 攻撃力強化 Lv.<span id="t-atk-lv">1</span><br><small>全武器ダメージ +12%</small></span>
           <span class="t-cost" id="t-atk-cost">🪙 100</span>
         </button>
-        <button class="talent-btn" onclick="upgradeTalent('hp')">
-          <span>❤️ 最大HP Lv.<span id="t-hp-lv">1</span></span>
+        <button class="talent-row-btn" onclick="upgradeTalent('hp')">
+          <span>❤️ 最大HP強化 Lv.<span id="t-hp-lv">1</span><br><small>初期最大HP +30</small></span>
           <span class="t-cost" id="t-hp-cost">🪙 100</span>
         </button>
-        <button class="talent-btn" onclick="upgradeTalent('spd')">
-          <span>👟 速度 Lv.<span id="t-spd-lv">1</span></span>
+        <button class="talent-row-btn" onclick="upgradeTalent('spd')">
+          <span>👟 移動速度強化 Lv.<span id="t-spd-lv">1</span><br><small>移動スピード +5%</small></span>
           <span class="t-cost" id="t-spd-cost">🪙 100</span>
+        </button>
+        <button class="talent-row-btn" onclick="upgradeTalent('heal')">
+          <span>🍖 回復効率強化 Lv.<span id="t-heal-lv">1</span><br><small>お肉・レベルアップ回復量UP</small></span>
+          <span class="t-cost" id="t-heal-cost">🪙 100</span>
         </button>
       </div>
     </div>
 
-    <div class="home-actions">
-      <button id="play-btn" class="btn-3d" onclick="startGame()">▶ プレイ開始</button>
-      <button id="open-gacha-btn" class="btn-3d" onclick="openGacha()">🎁 武器ガチャを引く (💎100)</button>
-    </div>
-  </div>
-
-  <!-- ガチャ画面 -->
-  <div id="gacha-modal">
-    <div class="top-bar">
-      <div class="gem-box">💎 <span id="gacha-gems">300</span></div>
-      <button class="btn-3d btn-back" onclick="closeGacha()">戻る</button>
-    </div>
-
-    <div class="gacha-box-area">
-      <div class="chest-visual" id="gacha-chest">🧰</div>
-      <div id="gacha-result-text">宝箱を開けて新武器をゲット！</div>
-      <div class="gacha-rates">排出率: [B] 60% / [A] 32% / [S・最強武器] 8%</div>
-      <button id="pull-gacha-btn" class="btn-3d" onclick="pullGacha()">1回ガチャを引く (💎 100)</button>
+    <!-- タブ5：チャレンジ（特別行動） -->
+    <div id="tab-challenge" class="lobby-tab" style="display:none;">
+      <div class="tab-header">🔥 特別行動・チャレンジ</div>
+      <div class="challenge-card">
+        <div style="font-size:18px; font-weight:900; color:#ff5252;">☠️ ボス連戦ラッシュ</div>
+        <div style="font-size:12px; color:#cfd8dc; margin:6px 0 12px;">15秒ごとに強力なボスが次々と出現する超激戦モード！クリアで大量ジェム獲得！</div>
+        <button class="btn-3d" style="width:100%; padding:12px; background:linear-gradient(180deg,#ff5252,#b71c1c);" onclick="startGame('bossRush')">挑戦する（報酬 💎300）</button>
+      </div>
+      <div class="challenge-card" style="margin-top:12px; border-color:#00e5ff;">
+        <div style="font-size:18px; font-weight:900; color:#00e5ff;">⚡ 倍速ハイスピード戦</div>
+        <div style="font-size:12px; color:#cfd8dc; margin:6px 0 12px;">敵の出現速度＆移動速度が1.6倍！圧倒的な物量をなぎ倒せ！</div>
+        <button class="btn-3d" style="width:100%; padding:12px; background:linear-gradient(180deg,#00b0ff,#01579b);" onclick="startGame('hyper')">挑戦する（報酬 💎250）</button>
+      </div>
     </div>
 
-    <div>
-      <div class="inv-label">所持武器全8種（タップで装備変更）</div>
-      <div class="weapon-list" id="weapon-inventory"></div>
+    <!-- ロビー下部5タブバー -->
+    <div class="bottom-nav">
+      <button class="nav-tab" onclick="switchLobbyTab('shop', this)">🛒<br>ショップ</button>
+      <button class="nav-tab" onclick="switchLobbyTab('equip', this)">🎒<br>装備</button>
+      <button class="nav-tab active" onclick="switchLobbyTab('battle', this)">⚔️<br>バトル</button>
+      <button class="nav-tab" onclick="switchLobbyTab('talent', this)">🧬<br>進化</button>
+      <button class="nav-tab" onclick="switchLobbyTab('challenge', this)">🔥<br>挑戦</button>
     </div>
   </div>
 
@@ -106,9 +178,10 @@
       <div id="boss-name-text">⚠️ BOSS出現！</div>
       <div id="boss-hp-bg"><div id="boss-hp-bar"></div></div>
     </div>
+    <div id="rush-banner">⚠️ WARNING!! ゾンビの大群が接近中！</div>
   </div>
 
-  <!-- ポーズ画面（所持スキル・イボルブ一覧） -->
+  <!-- ポーズ画面 -->
   <div id="pause-modal" class="modal">
     <div class="levelup-banner" style="background:linear-gradient(180deg,#29b6f6,#0277bd);">装備・イボルブ状況</div>
     <div class="pause-box">
@@ -143,10 +216,12 @@
   <div id="result-modal" class="modal">
     <h2 id="result-title">STAGE CLEAR!</h2>
     <p id="result-detail"></p>
-    <button class="btn-3d btn-home" onclick="returnHome()">ホームへ戻る</button>
+    <button class="btn-3d btn-home" onclick="returnHome()">ロビーへ戻る</button>
   </div>
 </div>
 
+<script src="data.js"></script>
+<script src="draw.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
