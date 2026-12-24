@@ -1,4 +1,4 @@
-// メインゲームループ・正方形アリーナ（ARENA_HALF = 450）・全10武器の専用必殺技（ULT）対応
+// メインゲームループ・ド派手演出（パーティクル火花・カメラシェイク・クリティカル一撃・連続キルコンボ）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -14,6 +14,9 @@ let playFrames = 0;
 let killCount = 0;
 let battleCoins = 0;
 let screenFlash = 0;
+let cameraShake = 0;
+let comboCount = 0;
+let comboTimer = 0;
 let midBoss1Spawned = false;
 let midBoss2Spawned = false;
 let finalBossSpawned = false;
@@ -35,6 +38,7 @@ let soccerBalls = [];
 let gems = [];
 let items = [];
 let crates = [];
+let particles = [];
 let floatingTexts = [];
 let skillState = {};
 let evoState = {};
@@ -73,6 +77,21 @@ const WEAPON_ULTS = {
   twinlance: { name: '天罰・星辰隕石落', icon: '🌠' }
 };
 
+function spawnParticles(x, y, color, count = 8, speed = 5) {
+  for (let i = 0; i < count; i++) {
+    if (particles.length > 260) break;
+    const a = Math.random() * Math.PI * 2;
+    const spd = (0.4 + Math.random() * 0.8) * speed;
+    const life = 14 + Math.floor(Math.random() * 14);
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+      size: 2.5 + Math.random() * 3.5,
+      color, life, maxLife: life
+    });
+  }
+}
+
 function startGame(mode = 'normal') {
   initAudio();
   gameState = 'playing';
@@ -83,6 +102,9 @@ function startGame(mode = 'normal') {
   playFrames = 0;
   killCount = 0;
   battleCoins = 0;
+  cameraShake = 0;
+  comboCount = 0;
+  comboTimer = 0;
   midBoss1Spawned = false;
   midBoss2Spawned = false;
   finalBossSpawned = false;
@@ -112,7 +134,7 @@ function startGame(mode = 'normal') {
     attackTimer: 0,
     extraProjectiles: 0,
     magnetRange: 95,
-    ultCharge: 100, // 開幕から1発撃てるサービス仕様
+    ultCharge: 100,
     ultActiveTimer: 0,
     guardianCount: 0, guardianAngle: 0,
     lightningLv: 0, lightningTimer: 0,
@@ -138,7 +160,7 @@ function startGame(mode = 'normal') {
 
   enemies = []; enemyBullets = []; bullets = []; slashes = [];
   fireZones = []; blackHoles = []; drills = []; soccerBalls = [];
-  gems = []; items = []; crates = []; floatingTexts = [];
+  gems = []; items = []; crates = []; particles = []; floatingTexts = [];
 
   skillState = {
     mainWeapon: 1, guardian: 0, lightning: 0, molotov: 0, drill: 0,
@@ -179,24 +201,25 @@ function updateUltUI() {
   }
 }
 
-// 全10武器の専用必殺技（ULT）発動処理
 function activateWeaponUlt() {
   if (gameState !== 'playing' || isPaused || isGameOver || player.ultCharge < 100) return;
   player.ultCharge = 0;
-  screenFlash = 14;
+  screenFlash = 16;
+  cameraShake = 18;
   playSE('levelup');
   updateUltUI();
+  spawnParticles(player.x, player.y, '#ffd54f', 35, 9);
 
   const wId = player.weaponId;
   const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技' };
-  addFloatingText(player.x, player.y - 36, `★${ultInfo.name}★`, '#ffd54f');
+  addFloatingText(player.x, player.y - 36, `★${ultInfo.name}★`, '#ffd54f', true);
 
   if (wId === 'kunai') {
-    // 影分身・千本手裏剣（360度3ウェーブ超高速クナイ嵐）
     for (let wave = 0; wave < 3; wave++) {
       setTimeout(() => {
         if (gameState !== 'playing') return;
         playSE('shoot');
+        cameraShake = 8;
         for (let i = 0; i < 24; i++) {
           const a = (Math.PI * 2 / 24) * i + wave * 0.12;
           bullets.push({
@@ -207,19 +230,17 @@ function activateWeaponUlt() {
       }, wave * 160);
     }
   } else if (wId === 'katana') {
-    // 居合・次元斬（画面内全敵を斬り裂く特大赤い斬撃波）
     playSE('boom');
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(255, 23, 68, 0.45)', dmg: player.baseDamage * 6.5, knockback: 35, life: 16, maxLife: 16 });
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(255, 23, 68, 0.5)', dmg: player.baseDamage * 6.5, knockback: 35, life: 16, maxLife: 16 });
   } else if (wId === 'shotgun') {
-    // 地獄のガトリング掃射（3秒間超連射モード）
     player.ultActiveTimer = 180;
   } else if (wId === 'revolver') {
-    // デッドアイ・6連必中弾（ボス・エリート優先ロックオン狙撃）
     const targets = [...enemies].sort((a, b) => (b.isBoss ? 1000 : b.hp) - (a.isBoss ? 1000 : a.hp));
     for (let i = 0; i < 6; i++) {
       setTimeout(() => {
         if (gameState !== 'playing') return;
         playSE('shoot');
+        cameraShake = 10;
         const t = targets[i % Math.max(1, targets.length)] || getNearestEnemy();
         const a = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.aimAngle;
         bullets.push({
@@ -229,11 +250,9 @@ function activateWeaponUlt() {
       }, i * 90);
     }
   } else if (wId === 'bat') {
-    // フルスイング・場外ホームラン（超巨大衝撃波＋雑魚敵吹っ飛ばし即死）
     playSE('boom');
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 360, isFullCircle: true, color: 'rgba(255, 213, 79, 0.5)', dmg: player.baseDamage * 7.0, knockback: 90, life: 18, maxLife: 18 });
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 360, isFullCircle: true, color: 'rgba(255, 213, 79, 0.55)', dmg: player.baseDamage * 7.0, knockback: 90, life: 18, maxLife: 18 });
   } else if (wId === 'lightchaser') {
-    // エターナル・光の審判（黄金の光剣波を全方位16本放射）
     playSE('slash');
     for (let i = 0; i < 16; i++) {
       const a = (Math.PI * 2 / 16) * i;
@@ -243,11 +262,9 @@ function activateWeaponUlt() {
       });
     }
   } else if (wId === 'voidpower') {
-    // ビッグバン・超重力崩壊（特大ブラックホール生成）
     playSE('boom');
     blackHoles.push({ x: player.x, y: player.y, radius: 185, dmg: player.baseDamage * 5.5, isEvo: true, life: 150 });
   } else if (wId === 'chaos') {
-    // 魂の裁決・魔剣乱舞（14本の追尾魔剣を一斉召喚）
     playSE('slash');
     for (let i = 0; i < 14; i++) {
       const a = (Math.PI * 2 / 14) * i;
@@ -257,10 +274,8 @@ function activateWeaponUlt() {
       });
     }
   } else if (wId === 'voidgloves') {
-    // 覇王・百烈真空拳（3秒間移動速度UP＆超高速衝撃波連打）
     player.ultActiveTimer = 180;
   } else if (wId === 'twinlance') {
-    // 天罰・星辰隕石落（光と闇の槍が30本降り注ぎ画面全体を殲滅）
     playSE('boom');
     for (let i = 0; i < 30; i++) {
       const a = (Math.PI * 2 / 30) * i;
@@ -269,7 +284,7 @@ function activateWeaponUlt() {
         radius: 14, dmg: player.baseDamage * 5.0, pierce: 99, life: 60, isLance: true, angle: a, color: i % 2 === 0 ? '#00e5ff' : '#d500f9'
       });
     }
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 320, isFullCircle: true, color: 'rgba(0, 229, 255, 0.35)', dmg: player.baseDamage * 5.5, knockback: 40, life: 16, maxLife: 16 });
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 320, isFullCircle: true, color: 'rgba(0, 229, 255, 0.4)', dmg: player.baseDamage * 5.5, knockback: 40, life: 16, maxLife: 16 });
   }
 }
 
@@ -290,6 +305,7 @@ function quitToHome() {
 }
 function triggerHordeRush() {
   playSE('boom');
+  cameraShake = 14;
   const banner = document.getElementById('rush-banner');
   banner.style.display = 'block';
   setTimeout(() => banner.style.display = 'none', 3500);
@@ -373,6 +389,7 @@ function spawnBoss(isFinal) {
   const maxHp = Math.floor(baseHp * stageMult);
 
   bossArena = true;
+  cameraShake = 16;
 
   enemies.push({
     x: 0, y: -ARENA_HALF + 65,
@@ -415,15 +432,29 @@ function getNearestEnemy() {
   return nearest;
 }
 
-function addFloatingText(x, y, text, color = '#fff') {
-  floatingTexts.push({ x, y, text, color, life: 32 });
+function addFloatingText(x, y, text, color = '#fff', isCrit = false) {
+  floatingTexts.push({ x, y, text, color, isCrit, life: isCrit ? 40 : 30 });
 }
 
+// クリティカル判定＆火花パーティクル飛び散り付きダメージ処理
 function damageEnemy(e, rawDmg) {
-  const dmg = Math.floor(rawDmg * player.damageMult);
+  const critChance = saveData.selectedSurvivor === 'yang' ? 0.35 : 0.18;
+  const isCrit = Math.random() < critChance;
+  const dmg = Math.floor(rawDmg * player.damageMult * (isCrit ? 2.5 : 1.0));
   e.hp -= dmg;
   e.hitFlash = 4;
-  addFloatingText(e.x + (Math.random() - 0.5) * 16, e.y - e.radius, dmg, e.isBoss ? '#ffd54f' : '#fff');
+
+  // ヒット火花パーティクル
+  spawnParticles(e.x, e.y, isCrit ? '#ffd54f' : '#80d8ff', isCrit ? 7 : 3, isCrit ? 6 : 3.5);
+  if (isCrit && cameraShake < 4) cameraShake = 3;
+
+  addFloatingText(
+    e.x + (Math.random() - 0.5) * 16,
+    e.y - e.radius,
+    isCrit ? `CRIT ${dmg}!` : dmg,
+    isCrit ? '#ffd54f' : (e.isBoss ? '#ffea00' : '#ffffff'),
+    isCrit
+  );
 }
 
 function hitCratesAt(x, y, r, dmg) {
@@ -434,6 +465,7 @@ function hitCratesAt(x, y, r, dmg) {
       c.hitFlash = 4;
       if (c.hp <= 0) {
         playSE('hit');
+        spawnParticles(c.x, c.y, '#d7ccc8', 12, 5);
         const dropTypes = ['meat', 'bomb', 'magnet', 'coin', 'coin'];
         const t = dropTypes[Math.floor(Math.random() * dropTypes.length)];
         items.push({ x: c.x, y: c.y, type: t, radius: 16 });
@@ -448,7 +480,21 @@ function update() {
   frameCount++;
   playFrames++;
   if (screenFlash > 0) screenFlash--;
+  if (cameraShake > 0) cameraShake--;
   if (player.ultActiveTimer > 0) player.ultActiveTimer--;
+
+  if (comboTimer > 0) {
+    comboTimer--;
+    if (comboTimer <= 0) comboCount = 0;
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx; pt.y += pt.vy;
+    pt.vx *= 0.92; pt.vy *= 0.92;
+    pt.life--;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
 
   const elapsedSec = Math.floor(playFrames / 60);
 
@@ -553,7 +599,6 @@ function update() {
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
-  // 必殺技持続バフ中はクールダウンを極限まで短縮（ガトリング掃射・百烈真空拳）
   const activeCd = (player.ultActiveTimer > 0 && ['shotgun', 'voidgloves'].includes(player.weaponId))
     ? 6 : player.attackCooldown;
 
@@ -751,6 +796,8 @@ function update() {
     }
     if (bh.life <= 0) {
       playSE('boom');
+      cameraShake = 14;
+      spawnParticles(bh.x, bh.y, '#e040fb', 30, 8);
       hitCratesAt(bh.x, bh.y, bh.radius, bh.dmg * 2);
       for (const e of enemies) {
         if (Math.hypot(bh.x - e.x, bh.y - e.y) < bh.radius + e.radius) damageEnemy(e, bh.dmg * 1.8);
@@ -887,6 +934,7 @@ function update() {
         if (target) {
           const dmg = evoState.lightning ? 70 : (28 + player.lightningLv * 8);
           damageEnemy(target, dmg);
+          spawnParticles(target.x, target.y, '#00e5ff', 10, 6);
           slashes.push({ x: target.x, y: target.y, isLightning: true, life: 10, maxLife: 10 });
           playSE('hit');
         }
@@ -986,9 +1034,11 @@ function update() {
       e.warpTimer++;
       if (e.warpTimer >= 110 && distToPlayer > 90) {
         e.warpTimer = 0;
+        spawnParticles(e.x, e.y, '#ce93d8', 10, 4);
         const warpA = Math.random() * Math.PI * 2;
         e.x = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.x + Math.cos(warpA) * 75));
         e.y = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.y + Math.sin(warpA) * 75));
+        spawnParticles(e.x, e.y, '#ce93d8', 10, 4);
         addFloatingText(e.x, e.y - 18, 'シュン！', '#ce93d8');
       }
     }
@@ -999,6 +1049,7 @@ function update() {
         e.aimAngle = angle;
       } else if (e.chargeTimer === 95) {
         playSE('boom');
+        cameraShake = 8;
         for (let step = 1; step <= 8; step++) {
           enemyBullets.push({
             x: e.x + Math.cos(e.aimAngle) * step * 35,
@@ -1038,6 +1089,8 @@ function update() {
         e.fuseTimer++;
         if (e.fuseTimer >= 32) {
           playSE('boom');
+          cameraShake = 12;
+          spawnParticles(e.x, e.y, '#ff1744', 24, 7);
           slashes.push({ x: e.x, y: e.y, radius: 80, isShockwave: true, life: 12, maxLife: 12 });
           if (distToPlayer < 80) {
             const bDmg = Math.floor(35 * player.armorMult);
@@ -1060,6 +1113,7 @@ function update() {
       if (e.skillTimer >= 145) {
         e.skillTimer = 0;
         playSE('boom');
+        cameraShake = 14;
         if (e.isFinalBoss) {
           for (let k = 0; k < 14; k++) {
             const a = (Math.PI * 2 / 14) * k + frameCount * 0.05;
@@ -1154,18 +1208,23 @@ function update() {
     if (Math.hypot(player.x - eb.x, player.y - eb.y) < player.radius + eb.radius) {
       const dmg = Math.floor(20 * player.armorMult);
       player.hp -= dmg;
+      cameraShake = 7;
       addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
       enemyBullets.splice(i, 1);
       if (player.hp <= 0) handlePlayerDeath();
     }
   }
 
-  // 敵撃破（必殺技ゲージチャージ付き）
+  // 敵撃破（ド派手パーティクル爆発＆コンボ＆必殺ゲージ）
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
       killCount++;
+      comboCount++;
+      comboTimer = 110;
       enemies.splice(i, 1);
+
+      spawnParticles(e.x, e.y, e.isBoss ? '#ffd54f' : (e.isElite ? '#ff9100' : '#69f0ae'), e.isBoss ? 50 : (e.isElite ? 25 : 10), e.isBoss ? 10 : 5);
 
       if (player.ultCharge < 100) {
         player.ultCharge = Math.min(100, player.ultCharge + (e.isElite ? 25 : 2.5));
@@ -1174,18 +1233,22 @@ function update() {
 
       if (e.isFinalBoss) {
         bossArena = false;
+        cameraShake = 22;
+        screenFlash = 18;
         triggerStageClear();
         return;
       } else if (e.isBoss) {
         bossArena = false;
+        cameraShake = 18;
+        screenFlash = 14;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
-        addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f');
+        addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f', true);
       } else if (e.isElite) {
         playSE('levelup');
         gems.push({ x: e.x, y: e.y, value: 25, isBig: true });
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
-        addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f');
+        addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f', true);
       } else {
         gems.push({ x: e.x, y: e.y, value: ['shield', 'laserBot', 'necro'].includes(e.kind) ? 12 : 4, isBig: ['shield', 'laserBot', 'necro'].includes(e.kind) });
         if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
@@ -1213,14 +1276,14 @@ function update() {
         battleCoins += gain;
         addFloatingText(player.x, player.y - 24, `+${gain}🪙`, '#ffe57f');
       } else if (it.type === 'bomb') {
-        screenFlash = 10; playSE('boom');
-        addFloatingText(player.x, player.y - 30, 'MEGA BOOM!!', '#ff5252');
+        screenFlash = 14; cameraShake = 18; playSE('boom');
+        addFloatingText(player.x, player.y - 30, 'MEGA BOOM!!', '#ff5252', true);
         for (const e of enemies) {
-          if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 460) e.hp = 0;
+          if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 480) e.hp = 0;
         }
       } else if (it.type === 'magnet') {
         playSE('gem');
-        addFloatingText(player.x, player.y - 30, 'MAGNET!', '#40c4ff');
+        addFloatingText(player.x, player.y - 30, 'MAGNET!', '#40c4ff', true);
         for (const g of gems) g.magnetized = true;
       } else if (it.type === 'meat') {
         playSE('gem');
@@ -1271,11 +1334,13 @@ function handlePlayerDeath() {
   if (player.hasRevive) {
     player.hasRevive = false;
     player.hp = player.maxHp;
-    screenFlash = 14;
+    screenFlash = 16;
+    cameraShake = 18;
     playSE('levelup');
-    addFloatingText(player.x, player.y - 30, '✨ REVIVE!! ✨', '#ffd54f');
+    spawnParticles(player.x, player.y, '#ffd54f', 40, 9);
+    addFloatingText(player.x, player.y - 30, '✨ REVIVE!! ✨', '#ffd54f', true);
     for (const e of enemies) {
-      if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 300) e.hp = 0;
+      if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 320) e.hp = 0;
     }
     return;
   }
