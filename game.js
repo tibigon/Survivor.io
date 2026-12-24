@@ -1,9 +1,9 @@
-// メインゲームループ・本家縦長通路マップ・新強敵（自爆ボマー・重装甲シールド）・凶悪ボス（メカゴリラ・深淵の魔王）
+// メインゲームループ・正方形アリーナ（ARENA_HALF = 260）・高難易度強敵（アサシン忍者・死霊術師・レーザー砲台メカ）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-const MAP_HALF_WIDTH = 260; // 本家と同じ狭さの縦長通路（左右の壁：-260 〜 +260）
+const ARENA_HALF = 260; // 上下左右ともに -260 〜 +260 のコンパクトな正方形バトルフィールド
 
 let gameState = 'lobby';
 let gameMode = 'normal';
@@ -20,7 +20,7 @@ let finalBossSpawned = false;
 let rush1Done = false;
 let rush2Done = false;
 let rushBossTimer = 0;
-let bossArena = null;
+let bossArena = false;
 
 let player = {};
 let petObj = null;
@@ -73,7 +73,7 @@ function startGame(mode = 'normal') {
   rush1Done = false;
   rush2Done = false;
   rushBossTimer = 0;
-  bossArena = null;
+  bossArena = false;
 
   const stats = getPlayerTotalStats();
   const wp = stats.weaponMaster;
@@ -158,57 +158,74 @@ function quitToHome() {
   returnHome();
 }
 
-// 狭い通路の上下から押し寄せる大群ラッシュ
+// 正方形アリーナの四方の壁から押し寄せる大群ラッシュ
 function triggerHordeRush() {
   playSE('boom');
   const banner = document.getElementById('rush-banner');
   banner.style.display = 'block';
   setTimeout(() => banner.style.display = 'none', 3500);
 
-  for (let i = 0; i < 36; i++) {
-    const isTop = i % 2 === 0;
-    const rx = (Math.random() - 0.5) * (MAP_HALF_WIDTH * 1.8);
-    const ry = player.y + (isTop ? -440 : 440) + (Math.random() - 0.5) * 60;
+  for (let i = 0; i < 40; i++) {
+    const side = i % 4;
+    let rx = (Math.random() - 0.5) * (ARENA_HALF * 1.9);
+    let ry = (Math.random() - 0.5) * (ARENA_HALF * 1.9);
+    if (side === 0) ry = -ARENA_HALF + 16;
+    if (side === 1) ry = ARENA_HALF - 16;
+    if (side === 2) rx = -ARENA_HALF + 16;
+    if (side === 3) rx = ARENA_HALF - 16;
+
+    const k = i % 7 === 0 ? 'ninja' : (i % 5 === 0 ? 'bomber' : 'normal');
     enemies.push({
       x: rx, y: ry,
-      kind: i % 6 === 0 ? 'bomber' : 'normal',
-      isBoss: false, isElite: false,
-      radius: 15, speed: 2.35, hp: 32, maxHp: 32,
-      knockbackResist: 0.8, shootTimer: 0, fuseTimer: 0, hitFlash: 0, slowTimer: 0
+      kind: k, isBoss: false, isElite: false,
+      radius: 15, speed: k === 'ninja' ? 3.2 : 2.5,
+      hp: Math.floor(55 * (1 + (selectedStage - 1) * 0.7)),
+      maxHp: Math.floor(55 * (1 + (selectedStage - 1) * 0.7)),
+      knockbackResist: 0.5, shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
     });
   }
 }
 
-// 強敵スポーン（重装甲シールド・自爆ボマー・エリート含む）
+// 高難易度強敵スポーン（アサシン忍者・死霊術師・レーザー砲台メカ・重装甲シールド・自爆ボマー）
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
-  const stageMult = 1 + (selectedStage - 1) * 0.55;
-  const timeMult = 1 + (elapsedSec / 28);
+  const stageMult = 1 + (selectedStage - 1) * 0.75; // 高ステージ倍率アップ
+  const timeMult = 1 + (elapsedSec / 20);
   const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
 
-  // 通路の幅内に収めて上下から出現
-  const rx = (Math.random() - 0.5) * (MAP_HALF_WIDTH * 1.85);
-  const ry = player.y + (Math.random() < 0.5 ? -470 : 470);
+  // 正方形アリーナの4辺（壁際）から出現
+  const side = Math.floor(Math.random() * 4);
+  let rx = (Math.random() - 0.5) * (ARENA_HALF * 1.85);
+  let ry = (Math.random() - 0.5) * (ARENA_HALF * 1.85);
+  if (side === 0) ry = -ARENA_HALF + 18;
+  else if (side === 1) ry = ARENA_HALF - 18;
+  else if (side === 2) rx = -ARENA_HALF + 18;
+  else rx = ARENA_HALF - 18;
 
   const r = Math.random();
   let kind = 'normal';
   let isElite = false;
-  if (elapsedSec > 20 && r < 0.08) { kind = 'shield'; isElite = true; }
-  else if (elapsedSec > 15 && r < 0.22) kind = 'shield'; // 重装甲シールド
-  else if (elapsedSec > 25 && r < 0.36) kind = 'bomber'; // 自爆ボマー
-  else if (elapsedSec > 12 && r < 0.50) kind = 'charger';
-  else if (elapsedSec > 35 && r < 0.62) kind = 'spitter';
 
-  let baseHp = 34;
-  let spd = 1.65;
+  if (elapsedSec > 18 && r < 0.09) { kind = 'shield'; isElite = true; }
+  else if (elapsedSec > 15 && r < 0.22) { kind = 'ninja'; }     // アサシン忍者（高速ワープ）
+  else if (elapsedSec > 25 && r < 0.34) { kind = 'laserBot'; }  // レーザー砲台メカ（極太ビーム）
+  else if (elapsedSec > 30 && r < 0.45) { kind = 'necro'; }     // 死霊術師（召喚＋弾幕）
+  else if (elapsedSec > 12 && r < 0.58) { kind = 'shield'; }    // 重装甲シールド
+  else if (elapsedSec > 20 && r < 0.70) { kind = 'bomber'; }    // 自爆ボマー
+  else if (elapsedSec > 10 && r < 0.82) { kind = 'charger'; }
+
+  let baseHp = 55;
+  let spd = 1.85;
   let rad = 15;
-  let kbResist = 1.0;
+  let kbResist = 0.85;
 
-  if (isElite) { baseHp = 380; spd = 1.85; rad = 28; kbResist = 0; }
-  else if (kind === 'shield') { baseHp = 165; spd = 1.35; rad = 21; kbResist = 0; }
-  else if (kind === 'bomber') { baseHp = 48; spd = 2.55; rad = 16; kbResist = 0.6; }
-  else if (kind === 'charger') { baseHp = 110; spd = 2.25; rad = 22; kbResist = 0.15; }
-  else if (kind === 'spitter') { baseHp = 55; spd = 1.35; rad = 16; kbResist = 0.8; }
+  if (isElite) { baseHp = 650; spd = 2.05; rad = 28; kbResist = 0; }
+  else if (kind === 'ninja') { baseHp = 95; spd = 3.1; rad = 15; kbResist = 0.4; }
+  else if (kind === 'laserBot') { baseHp = 210; spd = 1.1; rad = 20; kbResist = 0; }
+  else if (kind === 'necro') { baseHp = 150; spd = 1.3; rad = 18; kbResist = 0.3; }
+  else if (kind === 'shield') { baseHp = 260; spd = 1.45; rad = 21; kbResist = 0; }
+  else if (kind === 'bomber') { baseHp = 75; spd = 2.75; rad = 16; kbResist = 0.5; }
+  else if (kind === 'charger') { baseHp = 160; spd = 2.4; rad = 22; kbResist = 0.1; }
 
   enemies.push({
     x: rx, y: ry,
@@ -217,26 +234,25 @@ function spawnEnemy() {
     hp: Math.floor(baseHp * stageMult * timeMult),
     maxHp: Math.floor(baseHp * stageMult * timeMult),
     knockbackResist: kbResist,
-    shootTimer: Math.floor(Math.random() * 100),
-    fuseTimer: 0, hitFlash: 0, slowTimer: 0
+    shootTimer: Math.floor(Math.random() * 90),
+    fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0,
+    hitFlash: 0, slowTimer: 0
   });
 }
 
-// 凶悪ボススポーン（中ボス：メカゴリラ / 最終ボス：深淵の魔王アビスロード）
 function spawnBoss(isFinal) {
-  const stageMult = 1 + (selectedStage - 1) * 0.65;
-  const baseHp = isFinal ? 4500 : 1650;
+  const stageMult = 1 + (selectedStage - 1) * 0.85;
+  const baseHp = isFinal ? 6800 : 2400;
   const maxHp = Math.floor(baseHp * stageMult);
 
-  // 通路の上下を赤いレーザー壁で封鎖！
-  bossArena = { x: 0, y: player.y, halfH: 310 };
+  bossArena = true;
 
   enemies.push({
-    x: 0, y: player.y - 230,
+    x: 0, y: -ARENA_HALF + 55,
     kind: isFinal ? 'finalBoss' : 'midBoss',
     isBoss: true, isFinalBoss: isFinal, isElite: false,
     radius: isFinal ? 46 : 36,
-    speed: isFinal ? 1.85 : 1.75,
+    speed: isFinal ? 2.05 : 1.95,
     hp: maxHp, maxHp: maxHp,
     knockbackResist: 0,
     shootTimer: 0, dashTimer: 0, skillTimer: 0, hitFlash: 0, slowTimer: 0
@@ -248,9 +264,9 @@ function spawnBoss(isFinal) {
 }
 
 function spawnCrate() {
-  const rx = (Math.random() - 0.5) * (MAP_HALF_WIDTH * 1.7);
-  const ry = player.y + (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 240);
-  crates.push({ x: rx, y: ry, radius: 18, hp: 18, hitFlash: 0 });
+  const rx = (Math.random() - 0.5) * (ARENA_HALF * 1.6);
+  const ry = (Math.random() - 0.5) * (ARENA_HALF * 1.6);
+  crates.push({ x: rx, y: ry, radius: 18, hp: 20, hitFlash: 0 });
 }
 
 function spawnDrill() {
@@ -349,16 +365,12 @@ function update() {
   player.x += dx * player.speed;
   player.y += dy * player.speed;
 
-  // 本家仕様：左右の壁の当たり判定（X: -MAP_HALF_WIDTH 〜 +MAP_HALF_WIDTH）
-  const maxPlayerX = MAP_HALF_WIDTH - player.radius;
-  if (player.x < -maxPlayerX) player.x = -maxPlayerX;
-  if (player.x > maxPlayerX) player.x = maxPlayerX;
-
-  // ボス戦の赤い封鎖アリーナ閉じ込め処理（上下封鎖）
-  if (bossArena) {
-    if (player.y < bossArena.y - bossArena.halfH + player.radius) player.y = bossArena.y - bossArena.halfH + player.radius;
-    if (player.y > bossArena.y + bossArena.halfH - player.radius) player.y = bossArena.y + bossArena.halfH - player.radius;
-  }
+  // 正方形アリーナ（上下左右 -ARENA_HALF 〜 +ARENA_HALF）の壁当たり判定
+  const maxPlayerPos = ARENA_HALF - player.radius;
+  if (player.x < -maxPlayerPos) player.x = -maxPlayerPos;
+  if (player.x > maxPlayerPos) player.x = maxPlayerPos;
+  if (player.y < -maxPlayerPos) player.y = -maxPlayerPos;
+  if (player.y > maxPlayerPos) player.y = maxPlayerPos;
 
   // マスター・ヤン（パンダ）固有スキル：気功波連弾
   if (saveData.selectedSurvivor === 'yang' && frameCount % 75 === 0) {
@@ -377,8 +389,8 @@ function update() {
 
   // 相棒ペットの追従と攻撃
   if (petObj) {
-    const targetX = player.x - player.facing * 26;
-    const targetY = player.y + 14;
+    const targetX = Math.max(-maxPlayerPos, Math.min(maxPlayerPos, player.x - player.facing * 26));
+    const targetY = Math.max(-maxPlayerPos, Math.min(maxPlayerPos, player.y + 14));
     petObj.x += (targetX - petObj.x) * 0.12;
     petObj.y += (targetY - petObj.y) * 0.12;
 
@@ -407,9 +419,10 @@ function update() {
     }
   }
 
-  const baseRate = gameMode === 'hyper' ? 22 : 38;
-  const spawnRate = finalBossSpawned ? 55 : Math.max(9, baseRate - Math.floor(elapsedSec / 6));
-  if (frameCount % spawnRate === 0 && enemies.length < 115) spawnEnemy();
+  // 高難易度スポーン間隔（序盤からテンポよく敵が押し寄せる）
+  const baseRate = gameMode === 'hyper' ? 18 : 28;
+  const spawnRate = finalBossSpawned ? 45 : Math.max(7, baseRate - Math.floor(elapsedSec / 6));
+  if (frameCount % spawnRate === 0 && enemies.length < 120) spawnEnemy();
   if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
@@ -461,7 +474,7 @@ function update() {
           bullets.push({
             x: player.x, y: player.y, vx: Math.cos(a) * 10 * spdMult, vy: Math.sin(a) * 10 * spdMult,
             radius: isMainEvo ? 8 : 6, dmg: player.baseDamage * (isMainEvo ? 1.4 : 1),
-            pierce: isMainEvo ? 3 : 1, life: 55, color: isMainEvo ? '#ff1744' : '#80d8ff'
+            pierce: isMainEvo ? 3 : 1, life: 55, isKunai: true, color: isMainEvo ? '#00e5ff' : '#cfd8dc'
           });
         }
       } else if (player.weaponId === 'katana') {
@@ -523,10 +536,11 @@ function update() {
         }
       } else if (player.weaponId === 'voidpower') {
         playSE('boom');
-        const dist = target ? Math.min(220, Math.hypot(target.x - player.x, target.y - player.y)) : 140;
+        const dist = target ? Math.min(200, Math.hypot(target.x - player.x, target.y - player.y)) : 130;
+        const bx = Math.max(-ARENA_HALF + 45, Math.min(ARENA_HALF - 45, player.x + Math.cos(fireAngle) * dist));
+        const by = Math.max(-ARENA_HALF + 45, Math.min(ARENA_HALF - 45, player.y + Math.sin(fireAngle) * dist));
         blackHoles.push({
-          x: player.x + Math.cos(fireAngle) * dist,
-          y: player.y + Math.sin(fireAngle) * dist,
+          x: bx, y: by,
           radius: isMainEvo ? 85 : 58,
           dmg: player.baseDamage * (isMainEvo ? 1.6 : 1),
           isEvo: isMainEvo,
@@ -643,17 +657,16 @@ function update() {
     }
   }
 
-  // サッカーボール（左右の壁で激しくバウンド反射！）
+  // サッカーボール（正方形アリーナの四方の壁で高速バウンド反射！）
   for (const sb of soccerBalls) {
-    const bSpd = sb.isEvo ? 9.0 : 6.2;
+    const bSpd = sb.isEvo ? 9.5 : 6.5;
     sb.x += sb.vx; sb.y += sb.vy;
 
-    const wallX = MAP_HALF_WIDTH - sb.radius;
-    const halfH = canvas.height / 2 - 14;
-    if (sb.x < -wallX) { sb.x = -wallX; sb.vx = Math.abs(sb.vx); }
-    if (sb.x > wallX) { sb.x = wallX; sb.vx = -Math.abs(sb.vx); }
-    if (sb.y < player.y - halfH) { sb.y = player.y - halfH; sb.vy = Math.abs(sb.vy); }
-    if (sb.y > player.y + halfH) { sb.y = player.y + halfH; sb.vy = -Math.abs(sb.vy); }
+    const wallLimit = ARENA_HALF - sb.radius;
+    if (sb.x < -wallLimit) { sb.x = -wallLimit; sb.vx = Math.abs(sb.vx); }
+    if (sb.x > wallLimit) { sb.x = wallLimit; sb.vx = -Math.abs(sb.vx); }
+    if (sb.y < -wallLimit) { sb.y = -wallLimit; sb.vy = Math.abs(sb.vy); }
+    if (sb.y > wallLimit) { sb.y = wallLimit; sb.vy = -Math.abs(sb.vy); }
 
     const sDmg = sb.isEvo ? 48 : (18 + player.soccerLv * 7);
     hitCratesAt(sb.x, sb.y, sb.radius, sDmg);
@@ -687,10 +700,11 @@ function update() {
       const bottles = evoState.molotov ? 4 : Math.min(4, Math.ceil(player.molotovLv / 2) + 1);
       for (let b = 0; b < bottles; b++) {
         const a = (Math.PI * 2 / bottles) * b + Math.random() * 0.5;
-        const dist = 60 + Math.random() * 65;
-        const fx = Math.max(-MAP_HALF_WIDTH + 40, Math.min(MAP_HALF_WIDTH - 40, player.x + Math.cos(a) * dist));
+        const dist = 55 + Math.random() * 60;
+        const fx = Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, player.x + Math.cos(a) * dist));
+        const fy = Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, player.y + Math.sin(a) * dist));
         fireZones.push({
-          x: fx, y: player.y + Math.sin(a) * dist,
+          x: fx, y: fy,
           radius: evoState.molotov ? 68 : 48,
           dmg: evoState.molotov ? 22 : (8 + player.molotovLv * 3),
           isEvo: evoState.molotov,
@@ -712,7 +726,7 @@ function update() {
     }
   }
 
-  // ドリル（左右の壁で反射！）
+  // ドリル（正方形アリーナの四方の壁で反射！）
   for (const d of drills) {
     if (d.isEvo && enemies.length > 0 && frameCount % 25 === 0) {
       const target = enemies[Math.floor(Math.random() * enemies.length)];
@@ -721,12 +735,11 @@ function update() {
     }
     d.x += d.vx; d.y += d.vy;
 
-    const wallX = MAP_HALF_WIDTH - d.radius;
-    const halfH = canvas.height / 2 - 12;
-    if (d.x < -wallX) { d.x = -wallX; d.vx = Math.abs(d.vx); }
-    if (d.x > wallX) { d.x = wallX; d.vx = -Math.abs(d.vx); }
-    if (d.y < player.y - halfH) { d.y = player.y - halfH; d.vy = Math.abs(d.vy); }
-    if (d.y > player.y + halfH) { d.y = player.y + halfH; d.vy = -Math.abs(d.vy); }
+    const wallLimit = ARENA_HALF - d.radius;
+    if (d.x < -wallLimit) { d.x = -wallLimit; d.vx = Math.abs(d.vx); }
+    if (d.x > wallLimit) { d.x = wallLimit; d.vx = -Math.abs(d.vx); }
+    if (d.y < -wallLimit) { d.y = -wallLimit; d.vy = Math.abs(d.vy); }
+    if (d.y > wallLimit) { d.y = wallLimit; d.vy = -Math.abs(d.vy); }
 
     const dDmg = d.isEvo ? 42 : (14 + player.drillLv * 6);
     hitCratesAt(d.x, d.y, d.radius, dDmg);
@@ -830,7 +843,7 @@ function update() {
 
   for (const c of crates) { if (c.hitFlash > 0) c.hitFlash--; }
 
-  // 敵AI（自爆ボマー・暴走メカゴリラ衝撃波・深淵の魔王全方位弾幕＆召喚）
+  // 敵AI（アサシン忍者ワープ・レーザー砲台メカ極太ビーム・死霊術師召喚・自爆ボマー・凶悪ボス）
   let activeBoss = null;
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -842,15 +855,70 @@ function update() {
     const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
 
+    // 新強敵1：アサシン忍者（瞬間移動ワープ）
+    if (e.kind === 'ninja') {
+      e.warpTimer++;
+      if (e.warpTimer >= 110 && distToPlayer > 90) {
+        e.warpTimer = 0;
+        const warpA = Math.random() * Math.PI * 2;
+        e.x = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.x + Math.cos(warpA) * 75));
+        e.y = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.y + Math.sin(warpA) * 75));
+        addFloatingText(e.x, e.y - 18, 'シュン！', '#ce93d8');
+      }
+    }
+
+    // 新強敵2：レーザー砲台メカ（照準予告→極太ビーム砲撃）
+    if (e.kind === 'laserBot') {
+      e.chargeTimer++;
+      if (e.chargeTimer < 80) {
+        e.aimAngle = angle; // ロックオン追尾
+      } else if (e.chargeTimer === 95) {
+        playSE('boom');
+        // 直線状に高速レーザー弾を連発
+        for (let step = 1; step <= 8; step++) {
+          enemyBullets.push({
+            x: e.x + Math.cos(e.aimAngle) * step * 35,
+            y: e.y + Math.sin(e.aimAngle) * step * 35,
+            vx: Math.cos(e.aimAngle) * 10, vy: Math.sin(e.aimAngle) * 10,
+            radius: 8, life: 22
+          });
+        }
+        e.chargeTimer = 0;
+      }
+    }
+
+    // 新強敵3：ネクロマンサー（死霊術師：ゾンビ召喚＋3way魔法弾）
+    if (e.kind === 'necro') {
+      e.shootTimer++;
+      if (e.shootTimer >= 150) {
+        e.shootTimer = 0;
+        for (let s = -1; s <= 1; s++) {
+          enemyBullets.push({
+            x: e.x, y: e.y,
+            vx: Math.cos(angle + s * 0.25) * 4.5, vy: Math.sin(angle + s * 0.25) * 4.5,
+            radius: 7, life: 110
+          });
+        }
+        if (enemies.length < 95) {
+          enemies.push({
+            x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 30,
+            kind: 'normal', isBoss: false, isElite: false,
+            radius: 14, speed: 2.2, hp: 50, maxHp: 50,
+            knockbackResist: 0.8, shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
+          });
+        }
+      }
+    }
+
     // 自爆ボマーのカウントダウン起爆
     if (e.kind === 'bomber') {
       if (distToPlayer < 65 || e.fuseTimer > 0) {
         e.fuseTimer++;
-        if (e.fuseTimer >= 35) {
+        if (e.fuseTimer >= 32) {
           playSE('boom');
-          slashes.push({ x: e.x, y: e.y, radius: 75, isShockwave: true, life: 12, maxLife: 12 });
-          if (distToPlayer < 75) {
-            const bDmg = Math.floor(28 * player.armorMult);
+          slashes.push({ x: e.x, y: e.y, radius: 80, isShockwave: true, life: 12, maxLife: 12 });
+          if (distToPlayer < 80) {
+            const bDmg = Math.floor(35 * player.armorMult);
             player.hp -= bDmg;
             addFloatingText(player.x, player.y - 24, `BOOM -${bDmg}`, '#ff1744');
             if (player.hp <= 0) handlePlayerDeath();
@@ -864,30 +932,28 @@ function update() {
     if (e.isBoss) {
       e.dashTimer++;
       e.skillTimer++;
-      const spd = ((e.dashTimer % 150 > 110) ? e.speed * 2.5 : e.speed) * slowFactor;
+      const spd = ((e.dashTimer % 140 > 100) ? e.speed * 2.6 : e.speed) * slowFactor;
       e.x += Math.cos(angle) * spd; e.y += Math.sin(angle) * spd;
 
-      // ボス特殊スキル（衝撃波＆全方位弾幕＆雑魚召喚）
-      if (e.skillTimer >= 160) {
+      if (e.skillTimer >= 145) {
         e.skillTimer = 0;
         playSE('boom');
         if (e.isFinalBoss) {
-          // 深淵の魔王：12方向全方位弾幕＋エリート護衛召喚
-          for (let k = 0; k < 12; k++) {
-            const a = (Math.PI * 2 / 12) * k + frameCount * 0.05;
-            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, radius: 7, life: 150 });
+          for (let k = 0; k < 14; k++) {
+            const a = (Math.PI * 2 / 14) * k + frameCount * 0.05;
+            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8, radius: 7, life: 150 });
           }
-          if (enemies.length < 30) {
+          if (enemies.length < 35) {
             enemies.push({
-              x: e.x + 50, y: e.y, kind: 'bomber', isBoss: false, isElite: false,
-              radius: 16, speed: 2.5, hp: 60, maxHp: 60, knockbackResist: 0.5, shootTimer: 0, fuseTimer: 0, hitFlash: 0, slowTimer: 0
+              x: e.x + 40, y: e.y, kind: 'ninja', isBoss: false, isElite: false,
+              radius: 15, speed: 3.1, hp: 110, maxHp: 110, knockbackResist: 0.4,
+              shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
             });
           }
         } else {
-          // 暴走メカゴリラ：地面叩きつけ衝撃波リング
-          slashes.push({ x: e.x, y: e.y, radius: 130, isShockwave: true, life: 18, maxLife: 18 });
-          if (distToPlayer < 130) {
-            const sDmg = Math.floor(24 * player.armorMult);
+          slashes.push({ x: e.x, y: e.y, radius: 140, isShockwave: true, life: 18, maxLife: 18 });
+          if (distToPlayer < 140) {
+            const sDmg = Math.floor(30 * player.armorMult);
             player.hp -= sDmg;
             addFloatingText(player.x, player.y - 24, `SLAM -${sDmg}`, '#ff5252');
             if (player.hp <= 0) handlePlayerDeath();
@@ -896,29 +962,33 @@ function update() {
       }
 
       e.shootTimer++;
-      if (e.shootTimer >= 95) {
+      if (e.shootTimer >= 85) {
         e.shootTimer = 0;
-        const shots = e.isFinalBoss ? 5 : 3;
+        const shots = e.isFinalBoss ? 6 : 4;
         for (let s = 0; s < shots; s++) {
-          const a = angle + (s - (shots - 1) / 2) * 0.26;
-          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.6, vy: Math.sin(a) * 4.6, radius: 7, life: 140 });
+          const a = angle + (s - (shots - 1) / 2) * 0.25;
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8, radius: 7, life: 140 });
         }
       }
-    } else if (e.kind === 'spitter') {
-      if (distToPlayer > 210) { e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor; }
-      e.shootTimer++;
-      if (e.shootTimer >= 135 && distToPlayer < 380) {
-        e.shootTimer = 0;
-        enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.2, vy: Math.sin(angle) * 4.2, radius: 6, life: 120 });
+    } else if (e.kind === 'spitter' || e.kind === 'laserBot' || e.kind === 'necro') {
+      if (distToPlayer > 180) { e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor; }
+      if (e.kind === 'spitter') {
+        e.shootTimer++;
+        if (e.shootTimer >= 120 && distToPlayer < 350) {
+          e.shootTimer = 0;
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.5, vy: Math.sin(angle) * 4.5, radius: 6, life: 120 });
+        }
       }
     } else {
       e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor;
     }
 
-    // 敵も左右の壁の内側に収める
-    const wallEnemyX = MAP_HALF_WIDTH - e.radius;
-    if (e.x < -wallEnemyX) e.x = -wallEnemyX;
-    if (e.x > wallEnemyX) e.x = wallEnemyX;
+    // 敵も正方形アリーナの四方の壁の内側に収める
+    const wallEnemyPos = ARENA_HALF - e.radius;
+    if (e.x < -wallEnemyPos) e.x = -wallEnemyPos;
+    if (e.x > wallEnemyPos) e.x = wallEnemyPos;
+    if (e.y < -wallEnemyPos) e.y = -wallEnemyPos;
+    if (e.y > wallEnemyPos) e.y = wallEnemyPos;
 
     for (let j = i - 1; j >= 0; j--) {
       const e2 = enemies[j];
@@ -940,7 +1010,7 @@ function update() {
       player.x += (dxP / distP) * overlap * 0.65; player.y += (dyP / distP) * overlap * 0.65;
       e.x -= (dxP / distP) * overlap * 0.35; e.y -= (dyP / distP) * overlap * 0.35;
 
-      const touchDmg = (e.isBoss ? 1.35 : (e.isElite ? 1.05 : (e.kind === 'shield' ? 0.85 : 0.55))) * player.armorMult;
+      const touchDmg = (e.isBoss ? 1.65 : (e.isElite ? 1.3 : (e.kind === 'shield' ? 1.0 : 0.7))) * player.armorMult;
       player.hp -= touchDmg;
       if (player.hp <= 0) handlePlayerDeath();
     }
@@ -951,17 +1021,18 @@ function update() {
     document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
   } else {
     document.getElementById('boss-hud').style.display = 'none';
-    bossArena = null;
+    bossArena = false;
   }
 
-  // 敵弾（左右の壁で跳ね返る！）
+  // 敵弾（正方形アリーナの四方の壁で反射！）
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const eb = enemyBullets[i];
     eb.x += eb.vx; eb.y += eb.vy; eb.life--;
-    if (eb.x < -MAP_HALF_WIDTH + eb.radius || eb.x > MAP_HALF_WIDTH - eb.radius) eb.vx *= -1;
+    if (eb.x < -ARENA_HALF + eb.radius || eb.x > ARENA_HALF - eb.radius) eb.vx *= -1;
+    if (eb.y < -ARENA_HALF + eb.radius || eb.y > ARENA_HALF - eb.radius) eb.vy *= -1;
     if (eb.life <= 0) { enemyBullets.splice(i, 1); continue; }
     if (Math.hypot(player.x - eb.x, player.y - eb.y) < player.radius + eb.radius) {
-      const dmg = Math.floor(16 * player.armorMult);
+      const dmg = Math.floor(20 * player.armorMult);
       player.hp -= dmg;
       addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
       enemyBullets.splice(i, 1);
@@ -976,11 +1047,11 @@ function update() {
       enemies.splice(i, 1);
 
       if (e.isFinalBoss) {
-        bossArena = null;
+        bossArena = false;
         triggerStageClear();
         return;
       } else if (e.isBoss) {
-        bossArena = null;
+        bossArena = false;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
         addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f');
@@ -990,7 +1061,7 @@ function update() {
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
         addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f');
       } else {
-        gems.push({ x: e.x, y: e.y, value: e.kind === 'shield' ? 12 : 4, isBig: e.kind === 'shield' });
+        gems.push({ x: e.x, y: e.y, value: ['shield', 'laserBot', 'necro'].includes(e.kind) ? 12 : 4, isBig: ['shield', 'laserBot', 'necro'].includes(e.kind) });
         if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
       }
     }
