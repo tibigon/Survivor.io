@@ -1,4 +1,4 @@
-// メインゲームループ・バトル進行・3分ステージ・ラッシュ演出・ペット共闘
+// メインゲームループ・Ver.2.0（SS双槍・S手甲・ブーメラン・レンガ・ボス封鎖アリーナ・エリート敵）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -18,6 +18,7 @@ let finalBossSpawned = false;
 let rush1Done = false;
 let rush2Done = false;
 let rushBossTimer = 0;
+let bossArena = null; // ボス戦封鎖アリーナ {x, y, radius}
 
 let player = {};
 let petObj = null;
@@ -70,6 +71,7 @@ function startGame(mode = 'normal') {
   rush1Done = false;
   rush2Done = false;
   rushBossTimer = 0;
+  bossArena = null;
 
   const stats = getPlayerTotalStats();
   const wp = stats.weaponMaster;
@@ -98,6 +100,8 @@ function startGame(mode = 'normal') {
     drillLv: 0,
     droneALv: 0, droneATimer: 0,
     droneBLv: 0, droneBTimer: 0,
+    boomerangLv: 0, boomerangTimer: 0,
+    brickLv: 0, brickTimer: 0,
     soccerLv: 0,
     forceLv: 0
   };
@@ -118,13 +122,13 @@ function startGame(mode = 'normal') {
 
   skillState = {
     mainWeapon: 1, guardian: 0, lightning: 0, molotov: 0, drill: 0,
-    droneA: 0, droneB: 0, soccer: 0, forceField: 0,
+    droneA: 0, droneB: 0, boomerang: 0, brick: 0, soccer: 0, forceField: 0,
     rapid: 0, might: 0, heart: 0, xpScroll: 0, oilBond: 0,
     ammoThruster: 0, magnet: 0, roninArmor: 0, exoBracer: 0, sportShoes: 0
   };
   evoState = {
     mainWeapon: false, guardian: false, lightning: false, molotov: false,
-    drill: false, destroyer: false, soccer: false, forceField: false
+    drill: false, destroyer: false, boomerang: false, brick: false, soccer: false, forceField: false
   };
 
   for (let i = 0; i < 6; i++) spawnCrate();
@@ -163,7 +167,7 @@ function triggerHordeRush() {
     enemies.push({
       x: player.x + Math.cos(a) * 340,
       y: player.y + Math.sin(a) * 340,
-      kind: 'normal', isBoss: false,
+      kind: 'normal', isBoss: false, isElite: false,
       radius: 14, speed: 2.1, hp: 20, maxHp: 20,
       knockbackResist: 1.0, shootTimer: 0, hitFlash: 0, slowTimer: 0
     });
@@ -180,18 +184,22 @@ function spawnEnemy() {
 
   const r = Math.random();
   let kind = 'normal';
-  if (elapsedSec > 18 && r < 0.22) kind = 'charger';
+  let isElite = false;
+  if (elapsedSec > 25 && r < 0.06) { kind = 'charger'; isElite = true; }
+  else if (elapsedSec > 18 && r < 0.24) kind = 'charger';
   else if (elapsedSec > 35 && r < 0.38) kind = 'spitter';
+
+  const baseHp = isElite ? 220 : (kind === 'charger' ? 85 : 26);
 
   enemies.push({
     x: player.x + Math.cos(angle) * dist,
     y: player.y + Math.sin(angle) * dist,
-    kind: kind, isBoss: false,
-    radius: kind === 'charger' ? 22 : 15,
+    kind: kind, isBoss: false, isElite: isElite,
+    radius: isElite ? 26 : (kind === 'charger' ? 22 : 15),
     speed: (kind === 'charger' ? 2.1 : (kind === 'spitter' ? 1.2 : 1.5)) * hyperMult,
-    hp: Math.floor((kind === 'charger' ? 85 : 26) * stageMult * timeMult),
-    maxHp: Math.floor((kind === 'charger' ? 85 : 26) * stageMult * timeMult),
-    knockbackResist: kind === 'charger' ? 0.15 : 1.0,
+    hp: Math.floor(baseHp * stageMult * timeMult),
+    maxHp: Math.floor(baseHp * stageMult * timeMult),
+    knockbackResist: isElite ? 0.05 : (kind === 'charger' ? 0.15 : 1.0),
     shootTimer: Math.floor(Math.random() * 120),
     hitFlash: 0, slowTimer: 0
   });
@@ -199,13 +207,16 @@ function spawnEnemy() {
 
 function spawnBoss(isFinal) {
   const stageMult = 1 + (selectedStage - 1) * 0.55;
-  const baseHp = isFinal ? 2600 : 950;
+  const baseHp = isFinal ? 2800 : 1000;
   const maxHp = Math.floor(baseHp * stageMult);
 
+  // ボス戦赤い封鎖アリーナ発生！
+  bossArena = { x: player.x, y: player.y, radius: 290 };
+
   enemies.push({
-    x: player.x, y: player.y - 360,
+    x: player.x, y: player.y - 220,
     kind: isFinal ? 'finalBoss' : 'midBoss',
-    isBoss: true, isFinalBoss: isFinal,
+    isBoss: true, isFinalBoss: isFinal, isElite: false,
     radius: isFinal ? 44 : 34,
     speed: isFinal ? 1.65 : 1.45,
     hp: maxHp, maxHp: maxHp,
@@ -320,6 +331,33 @@ function update() {
   player.x += dx * player.speed;
   player.y += dy * player.speed;
 
+  // ボス戦の赤い封鎖アリーナ閉じ込め処理
+  if (bossArena) {
+    const distFromCenter = Math.hypot(player.x - bossArena.x, player.y - bossArena.y);
+    const maxDist = bossArena.radius - player.radius;
+    if (distFromCenter > maxDist) {
+      const a = Math.atan2(player.y - bossArena.y, player.x - bossArena.x);
+      player.x = bossArena.x + Math.cos(a) * maxDist;
+      player.y = bossArena.y + Math.sin(a) * maxDist;
+    }
+  }
+
+  // マスター・ヤン（パンダ）固有スキル：気功波連弾
+  if (saveData.selectedSurvivor === 'yang' && frameCount % 75 === 0) {
+    const t = getNearestEnemy();
+    if (t) {
+      const a = Math.atan2(t.y - player.y, t.x - player.x);
+      for (let k = -1; k <= 1; k++) {
+        bullets.push({
+          x: player.x, y: player.y,
+          vx: Math.cos(a + k * 0.15) * 11, vy: Math.sin(a + k * 0.15) * 11,
+          radius: 9, dmg: player.baseDamage * 1.1, pierce: 3, life: 45, color: '#00e5ff'
+        });
+      }
+    }
+  }
+
+  // 相棒ペットの追従と攻撃
   if (petObj) {
     const targetX = player.x - player.facing * 26;
     const targetY = player.y + 14;
@@ -332,12 +370,21 @@ function update() {
       if (t) {
         petObj.timer = 0;
         const a = Math.atan2(t.y - petObj.y, t.x - petObj.x);
-        const color = petObj.id === 'frog' ? '#00e676' : (petObj.id === 'eagle' ? '#ffd54f' : '#ff8a65');
-        bullets.push({
-          x: petObj.x, y: petObj.y, vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5,
-          radius: petObj.id === 'frog' ? 8 : 5, dmg: petObj.dmg,
-          pierce: petObj.id === 'frog' ? 3 : 1, life: 50, color: color
-        });
+        if (petObj.id === 'awakenedFrog') {
+          for (let s = -1; s <= 1; s++) {
+            bullets.push({
+              x: petObj.x, y: petObj.y, vx: Math.cos(a + s * 0.25) * 10, vy: Math.sin(a + s * 0.25) * 10,
+              radius: 9, dmg: petObj.dmg, pierce: 4, life: 55, color: '#00e676'
+            });
+          }
+        } else {
+          const color = petObj.id === 'frog' ? '#00e676' : (petObj.id === 'eagle' ? '#ffd54f' : '#ff8a65');
+          bullets.push({
+            x: petObj.x, y: petObj.y, vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5,
+            radius: petObj.id === 'frog' ? 8 : 5, dmg: petObj.dmg,
+            pierce: petObj.id === 'frog' ? 3 : 1, life: 50, color: color
+          });
+        }
       }
     }
   }
@@ -349,17 +396,49 @@ function update() {
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
+  // 全10種メイン武器攻撃（SS級双槍＆S級手甲含む）
   player.attackTimer++;
   if (player.attackTimer >= player.attackCooldown) {
     const target = getNearestEnemy();
     const fireAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.aimAngle;
 
-    if (target || ['bat', 'katana', 'lightchaser', 'voidpower'].includes(player.weaponId)) {
+    if (target || ['bat', 'katana', 'lightchaser', 'voidpower', 'voidgloves', 'twinlance'].includes(player.weaponId)) {
       player.attackTimer = 0;
       const isMainEvo = evoState.mainWeapon;
       const count = 1 + player.extraProjectiles + (isMainEvo ? 2 : 0);
 
-      if (player.weaponId === 'kunai') {
+      if (player.weaponId === 'twinlance') {
+        // SS級・星滅の双槍（光の槍＆闇の槍同時連射）
+        playSE('slash');
+        for (let i = 0; i < count; i++) {
+          const a = fireAngle + (i - (count - 1) / 2) * 0.18;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 14 * spdMult, vy: Math.sin(a) * 14 * spdMult,
+            radius: 12, dmg: player.baseDamage * (isMainEvo ? 1.6 : 1),
+            pierce: 99, life: 55, isLance: true, angle: a, color: i % 2 === 0 ? '#00e5ff' : '#d500f9'
+          });
+        }
+        if (isMainEvo) {
+          slashes.push({
+            x: player.x, y: player.y, angle: fireAngle, radius: 130,
+            isFullCircle: true, color: 'rgba(0, 229, 255, 0.28)',
+            dmg: player.baseDamage * 0.9, knockback: 22, life: 10, maxLife: 10
+          });
+        }
+      } else if (player.weaponId === 'voidgloves') {
+        // S級・破壊者の手甲（超高速衝撃波パンチ）
+        playSE('slash');
+        slashes.push({
+          x: player.x, y: player.y, angle: fireAngle,
+          radius: (isMainEvo ? 140 : 105) + player.extraProjectiles * 10,
+          color: 'rgba(255, 23, 68, 0.42)',
+          dmg: player.baseDamage * (isMainEvo ? 1.5 : 1), knockback: 26, life: 10, maxLife: 10
+        });
+        bullets.push({
+          x: player.x, y: player.y, vx: Math.cos(fireAngle) * 12, vy: Math.sin(fireAngle) * 12,
+          radius: isMainEvo ? 32 : 22, dmg: player.baseDamage * 0.85, pierce: 99, life: 32, isWave: true, angle: fireAngle, color: '#ff1744'
+        });
+      } else if (player.weaponId === 'kunai') {
         playSE('shoot');
         for (let i = 0; i < count; i++) {
           const a = fireAngle + (i - (count - 1) / 2) * 0.1;
@@ -451,6 +530,54 @@ function update() {
     }
   }
 
+  // 新サブ武器1：ブーメラン＆磁力ダーツ
+  if (player.boomerangLv > 0) {
+    player.boomerangTimer++;
+    const cd = evoState.boomerang ? 45 : Math.max(55, 115 - player.boomerangLv * 10);
+    if (player.boomerangTimer >= cd) {
+      player.boomerangTimer = 0;
+      const num = evoState.boomerang ? 3 : Math.min(3, Math.ceil(player.boomerangLv / 2));
+      for (let i = 0; i < num; i++) {
+        const a = player.aimAngle + (Math.PI * 2 / num) * i;
+        bullets.push({
+          x: player.x, y: player.y, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8,
+          radius: evoState.boomerang ? 16 : 12,
+          dmg: evoState.boomerang ? 48 : (20 + player.boomerangLv * 8),
+          pierce: 99, life: 95, maxLife: 95, isBoomerang: true,
+          isEmoji: true, emoji: evoState.boomerang ? '🔯' : '🪃'
+        });
+      }
+    }
+  }
+
+  // 新サブ武器2：レンガ＆1トンダンベル
+  if (player.brickLv > 0) {
+    player.brickTimer++;
+    const cd = evoState.brick ? 55 : Math.max(60, 120 - player.brickLv * 10);
+    if (player.brickTimer >= cd) {
+      player.brickTimer = 0;
+      if (evoState.brick) {
+        for (let i = 0; i < 8; i++) {
+          const a = (Math.PI * 2 / 8) * i;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8,
+            radius: 16, dmg: 65, pierce: 99, life: 60,
+            isEmoji: true, emoji: '🏋️'
+          });
+        }
+      } else {
+        const count = Math.min(4, player.brickLv);
+        for (let i = 0; i < count; i++) {
+          bullets.push({
+            x: player.x + (i - (count - 1) / 2) * 28, y: player.y - 20,
+            vx: (Math.random() - 0.5) * 3, vy: -9,
+            radius: 13, dmg: 26 + player.brickLv * 10, pierce: 4, life: 75,
+            isBrick: true, isEmoji: true, emoji: '🧱'
+          });
+        }
+      }
+    }
+  }
   for (let i = blackHoles.length - 1; i >= 0; i--) {
     const bh = blackHoles[i];
     bh.life--;
@@ -501,6 +628,7 @@ function update() {
       });
     }
   }
+
   for (const sb of soccerBalls) {
     const bSpd = sb.isEvo ? 8.5 : 6.0;
     sb.x += sb.vx; sb.y += sb.vy;
@@ -651,15 +779,22 @@ function update() {
     if (sl.life <= 0) slashes.splice(i, 1);
   }
 
+  // 全弾丸更新（ブーメラン戻り＆レンガ重力落下含む）
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
-    if (b.isHomingSword && enemies.length > 0 && frameCount % 8 === 0) {
+    if (b.isBrick) {
+      b.vy += 0.35; // 重力で落下
+    } else if (b.isBoomerang && b.life < b.maxLife * 0.55) {
+      const a = Math.atan2(player.y - b.y, player.x - b.x);
+      b.vx = Math.cos(a) * 10; b.vy = Math.sin(a) * 10;
+    } else if (b.isHomingSword && enemies.length > 0 && frameCount % 8 === 0) {
       const t = getNearestEnemy();
       if (t) {
         const a = Math.atan2(t.y - b.y, t.x - b.x);
         b.vx = Math.cos(a) * 10; b.vy = Math.sin(a) * 10;
       }
     }
+
     b.x += b.vx; b.y += b.vy; b.life--;
     if (b.life <= 0) { bullets.splice(i, 1); continue; }
 
@@ -735,7 +870,7 @@ function update() {
       player.x += (dxP / distP) * overlap * 0.65; player.y += (dyP / distP) * overlap * 0.65;
       e.x -= (dxP / distP) * overlap * 0.35; e.y -= (dyP / distP) * overlap * 0.35;
 
-      const touchDmg = (e.isBoss ? 1.1 : (e.kind === 'charger' ? 0.75 : 0.45)) * player.armorMult;
+      const touchDmg = (e.isBoss ? 1.1 : (e.isElite ? 0.9 : (e.kind === 'charger' ? 0.75 : 0.45))) * player.armorMult;
       player.hp -= touchDmg;
       if (player.hp <= 0) handlePlayerDeath();
     }
@@ -746,6 +881,7 @@ function update() {
     document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
   } else {
     document.getElementById('boss-hud').style.display = 'none';
+    bossArena = null; // ボス撃破で封鎖アリーナ解除
   }
 
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
@@ -761,6 +897,7 @@ function update() {
     }
   }
 
+  // 敵撃破（エリート敵の確定ドロップ含む）
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
@@ -768,12 +905,19 @@ function update() {
       enemies.splice(i, 1);
 
       if (e.isFinalBoss) {
+        bossArena = null;
         triggerStageClear();
         return;
       } else if (e.isBoss) {
+        bossArena = null;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
         addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f');
+      } else if (e.isElite) {
+        playSE('levelup');
+        gems.push({ x: e.x, y: e.y, value: 25, isBig: true });
+        items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
+        addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f');
       } else {
         gems.push({ x: e.x, y: e.y, value: e.kind === 'charger' ? 10 : 4, isBig: e.kind === 'charger' });
         if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
