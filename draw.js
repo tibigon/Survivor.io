@@ -1,46 +1,92 @@
-// 描画処理専用ファイル（可愛いポップ絵柄キープ＋ペット＋画面端アイテム矢印）
+// 描画処理専用ファイル（可愛いポップ絵柄キープ＋ロビー待機キャラ＋ペット＋画面端矢印）
 
-function drawPlayer(x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 16, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+// 共通のサバイバーイラスト描画関数（バトル中とロビー待機画面の両方で使用）
+function renderSurvivorSprite(targetCtx, x, y, scale, bobOffset, facingDir, weaponId, isEvoMain) {
+  targetCtx.save();
+  targetCtx.translate(x, y);
+  targetCtx.scale(scale, scale);
 
-  const bob = Math.abs(Math.sin(player.walkCycle)) * 3;
-  ctx.translate(0, -bob);
+  // 足元の影
+  targetCtx.fillStyle = 'rgba(0,0,0,0.35)';
+  targetCtx.beginPath(); targetCtx.ellipse(0, 16, 15, 7, 0, 0, Math.PI * 2); targetCtx.fill();
 
-  // 体（キャラによってジャケット色変化）
+  targetCtx.translate(0, -bobOffset);
+
+  // 体（選んだキャラによってジャケット色変化）
   const surv = SURVIVORS[saveData.selectedSurvivor] || SURVIVORS.common;
-  ctx.fillStyle = surv.id === 'tsukuyomi' ? '#4a148c' : (surv.id === 'king' ? '#e65100' : '#1e88e5');
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(-11, -4, 22, 18, 6); ctx.fill(); ctx.stroke();
+  targetCtx.fillStyle = surv.bodyColor || '#1e88e5';
+  targetCtx.strokeStyle = '#000'; targetCtx.lineWidth = 2;
+  targetCtx.beginPath(); targetCtx.roundRect(-11, -4, 22, 18, 6); targetCtx.fill(); targetCtx.stroke();
 
   // 頭
-  ctx.fillStyle = '#ffcc80';
-  ctx.beginPath(); ctx.arc(0, -10, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  targetCtx.fillStyle = '#ffcc80';
+  targetCtx.beginPath(); targetCtx.arc(0, -10, 11, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
 
   // ハチマキ＆キャップ
-  ctx.fillStyle = (['lightchaser', 'voidpower', 'chaos'].includes(player.weaponId) || evoState.mainWeapon) ? '#ff1744' : surv.capColor;
-  ctx.beginPath(); ctx.arc(0, -12, 11.5, Math.PI, 0); ctx.fill(); ctx.stroke();
-  ctx.fillRect(-12, -13, 24, 4);
+  targetCtx.fillStyle = (['lightchaser', 'voidpower', 'chaos'].includes(weaponId) || isEvoMain) ? '#ff1744' : surv.capColor;
+  targetCtx.beginPath(); targetCtx.arc(0, -12, 11.5, Math.PI, 0); targetCtx.fill(); targetCtx.stroke();
+  targetCtx.fillRect(-12, -13, 24, 4);
 
   // 目
-  ctx.fillStyle = '#000';
-  ctx.beginPath(); ctx.arc(player.facing * 4, -9, 2, 0, Math.PI * 2); ctx.fill();
+  targetCtx.fillStyle = '#000';
+  targetCtx.beginPath(); targetCtx.arc(facingDir * 4, -9, 2, 0, Math.PI * 2); targetCtx.fill();
 
   // 装備武器ビジュアル
-  if (['lightchaser', 'chaos', 'katana'].includes(player.weaponId)) {
-    ctx.strokeStyle = player.weaponId === 'chaos' ? '#e040fb' : (evoState.mainWeapon ? '#ffd54f' : '#ff1744');
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 26, -14); ctx.stroke();
-  } else if (player.weaponId === 'bat') {
-    ctx.strokeStyle = evoState.mainWeapon ? '#ff1744' : '#d7ccc8'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 24, -10); ctx.stroke();
+  if (['lightchaser', 'chaos', 'katana'].includes(weaponId)) {
+    targetCtx.strokeStyle = weaponId === 'chaos' ? '#e040fb' : (isEvoMain ? '#ffd54f' : '#ff1744');
+    targetCtx.lineWidth = 4;
+    targetCtx.beginPath(); targetCtx.moveTo(facingDir * 8, 6); targetCtx.lineTo(facingDir * 26, -14); targetCtx.stroke();
+  } else if (weaponId === 'bat') {
+    targetCtx.strokeStyle = isEvoMain ? '#ff1744' : '#d7ccc8'; targetCtx.lineWidth = 5;
+    targetCtx.beginPath(); targetCtx.moveTo(facingDir * 8, 6); targetCtx.lineTo(facingDir * 24, -10); targetCtx.stroke();
   } else {
-    ctx.fillStyle = player.weaponId === 'voidpower' ? '#7c4dff' : '#455a64';
-    ctx.fillRect(player.facing === 1 ? 4 : -22, 0, 18, 6);
+    targetCtx.fillStyle = weaponId === 'voidpower' ? '#7c4dff' : '#455a64';
+    targetCtx.fillRect(facingDir === 1 ? 4 : -22, 0, 18, 6);
   }
-  ctx.restore();
+
+  targetCtx.restore();
+}
+
+// ロビー待機画面＆装備画面のキャラクターアニメーション描画
+let lobbyAnimTick = 0;
+function drawLobbyCharacters() {
+  lobbyAnimTick += 0.08;
+  const bob = Math.abs(Math.sin(lobbyAnimTick)) * 2.5;
+  const stats = getPlayerTotalStats();
+  const weaponId = stats.weaponMaster.id;
+  const petData = PETS[saveData.selectedPet] || PETS.dog;
+
+  // 1. バトルタブの待機キャンバス
+  const lobbyCanvas = document.getElementById('lobbyCharCanvas');
+  if (lobbyCanvas && lobbyCanvas.offsetParent !== null) {
+    const lCtx = lobbyCanvas.getContext('2d');
+    lCtx.clearRect(0, 0, lobbyCanvas.width, lobbyCanvas.height);
+    renderSurvivorSprite(lCtx, 88, 62, 1.85, bob, 1, weaponId, false);
+
+    // 隣に相棒ペットを描画
+    lCtx.font = '26px sans-serif';
+    lCtx.textAlign = 'center';
+    lCtx.fillText(petData.icon, 36, 86 - bob * 0.8);
+  }
+
+  // 2. 装備タブのプレビューキャンバス
+  const equipCanvas = document.getElementById('equipCharCanvas');
+  if (equipCanvas && equipCanvas.offsetParent !== null) {
+    const eCtx = equipCanvas.getContext('2d');
+    eCtx.clearRect(0, 0, equipCanvas.width, equipCanvas.height);
+    renderSurvivorSprite(eCtx, 68, 58, 1.75, bob, 1, weaponId, false);
+
+    eCtx.font = '22px sans-serif';
+    eCtx.textAlign = 'center';
+    eCtx.fillText(petData.icon, 24, 80 - bob * 0.8);
+  }
+}
+setInterval(drawLobbyCharacters, 40);
+
+// バトル中のプレイヤー描画
+function drawPlayer(x, y) {
+  const bob = Math.abs(Math.sin(player.walkCycle)) * 3;
+  renderSurvivorSprite(ctx, x, y, 1.0, bob, player.facing, player.weaponId, evoState.mainWeapon);
 
   // ドローン描画
   ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
@@ -130,7 +176,6 @@ function drawFieldItem(it) {
   ctx.restore();
 }
 
-// 画面外にある重要アイテム（宝箱・磁石・爆弾）の方向を画面端に矢印表示
 function drawOffscreenIndicators() {
   const halfW = canvas.width / 2 - 26;
   const halfH = canvas.height / 2 - 40;
