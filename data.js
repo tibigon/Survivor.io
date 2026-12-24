@@ -90,10 +90,11 @@ function startBGM() {
   }, 220);
 }
 
-// 2. 装備・キャラ・ペットマスターデータ
+// 2. 装備・キャラ・ペットマスターデータ（Ver.2.0 SS級双槍・S級手甲・マスターヤン追加）
 const GRADE_NAMES = ['白(ノーマル)', '緑(グッド)', '青(ベター)', '紫(エクセレント)', '金(エピック)', '赤(レジェンド)'];
 
 const GEAR_MASTER = {
+  // 武器（全10種）
   kunai: { id: 'kunai', slot: 'weapon', name: 'クナイ', tier: 'B', icon: '🗡️', baseAtk: 25, baseHp: 0, evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll', cooldown: 32, dmg: 18 },
   katana: { id: 'katana', slot: 'weapon', name: 'カタナ', tier: 'B', icon: '🔪', baseAtk: 28, baseHp: 0, evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor', cooldown: 40, dmg: 26 },
   shotgun: { id: 'shotgun', slot: 'weapon', name: 'ショットガン', tier: 'A', icon: '🔫', baseAtk: 35, baseHp: 0, evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might', cooldown: 56, dmg: 15 },
@@ -102,36 +103,47 @@ const GEAR_MASTER = {
   lightchaser: { id: 'lightchaser', slot: 'weapon', name: 'ライトチェイサー', tier: 'S', icon: '⚔️', baseAtk: 60, baseHp: 0, evoName: 'エターナルライト', evoIcon: '🌟', evoPair: 'rapid', cooldown: 36, dmg: 45 },
   voidpower: { id: 'voidpower', slot: 'weapon', name: '破壊の力', tier: 'S', icon: '🕳️', baseAtk: 65, baseHp: 0, evoName: '暗黒の星', evoIcon: '🌌', evoPair: 'exoBracer', cooldown: 68, dmg: 24 },
   chaos: { id: 'chaos', slot: 'weapon', name: '混沌の剣', tier: 'S', icon: '🔱', baseAtk: 62, baseHp: 0, evoName: '魂の裁決者', evoIcon: '👑', evoPair: 'magnet', cooldown: 28, dmg: 34 },
+  voidgloves: { id: 'voidgloves', slot: 'weapon', name: '破壊者の手甲', tier: 'S', icon: '👊', baseAtk: 68, baseHp: 0, evoName: '神滅拳・覇王', evoIcon: '💥', evoPair: 'might', cooldown: 24, dmg: 42 },
+  twinlance: { id: 'twinlance', slot: 'weapon', name: '星滅の双槍', tier: 'SS', icon: '⚡', baseAtk: 95, baseHp: 0, evoName: '神鋳・星辰の双槍', evoIcon: '🌠', evoPair: 'rapid', cooldown: 26, dmg: 55 },
 
+  // ネックレス
   trendyCharm: { id: 'trendyCharm', slot: 'necklace', name: 'トレンディチャーム', tier: 'A', icon: '📿', baseAtk: 22, baseHp: 0 },
   eternalNecklace: { id: 'eternalNecklace', slot: 'necklace', name: 'エターナルネックレス', tier: 'S', icon: '💎', baseAtk: 45, baseHp: 0 },
 
+  // グローブ
   fingerlessGloves: { id: 'fingerlessGloves', slot: 'gloves', name: 'フィンガーレス', tier: 'A', icon: '🧤', baseAtk: 24, baseHp: 0 },
   eternalGloves: { id: 'eternalGloves', slot: 'gloves', name: 'エターナルグローブ', tier: 'S', icon: '🥊', baseAtk: 48, baseHp: 0 },
 
+  // アーマー
   metalSuit: { id: 'metalSuit', slot: 'armor', name: 'メタルスーツ', tier: 'A', icon: '🦺', baseAtk: 0, baseHp: 80 },
   eternalSuit: { id: 'eternalSuit', slot: 'armor', name: 'エターナルバトルスーツ', tier: 'S', icon: '🛡️', baseAtk: 0, baseHp: 160, revive: true },
 
+  // ベルト
   stylishBelt: { id: 'stylishBelt', slot: 'belt', name: 'スタイリッシュベルト', tier: 'A', icon: '🎗️', baseAtk: 0, baseHp: 60 },
   twistingBelt: { id: 'twistingBelt', slot: 'belt', name: '混沌のベルト', tier: 'S', icon: '🌀', baseAtk: 15, baseHp: 120 },
 
+  // ブーツ
   lightRunners: { id: 'lightRunners', slot: 'boots', name: 'ライトランナー', tier: 'A', icon: '👢', baseAtk: 0, baseHp: 65, spdBonus: 0.1 },
   voidTreads: { id: 'voidTreads', slot: 'boots', name: '破壊者フットアーマー', tier: 'S', icon: '🥾', baseAtk: 10, baseHp: 130, spdBonus: 0.18 }
 };
 
+// サバイバー4種（SS級マスター・ヤン追加）
 const SURVIVORS = {
-  common: { id: 'common', name: 'コモン', icon: '🧑', capColor: '#e53935', bodyColor: '#1e88e5', desc: 'バランス型サバイバー（全ダメージ+5%）', atkMult: 1.05, spdMult: 1.0 },
-  tsukuyomi: { id: 'tsukuyomi', name: 'ツキヨミ', icon: '🥷', capColor: '#7b1fa2', bodyColor: '#4a148c', desc: '剣術の達人（攻撃力+15%・移動速度+8%）', atkMult: 1.15, spdMult: 1.08 },
-  king: { id: 'king', name: 'キング', icon: '🤠', capColor: '#ff8f00', bodyColor: '#e65100', desc: '歴戦の傭兵（会心ダメージ・攻撃力+22%）', atkMult: 1.22, spdMult: 1.04 }
+  common: { id: 'common', name: 'コモン', capColor: '#e53935', bodyColor: '#1e88e5', desc: 'バランス型（全ダメージ+5%）', atkMult: 1.05, spdMult: 1.0 },
+  tsukuyomi: { id: 'tsukuyomi', name: 'ツキヨミ', capColor: '#7b1fa2', bodyColor: '#4a148c', desc: '剣術の達人（攻撃+15%・速度+8%）', atkMult: 1.15, spdMult: 1.08 },
+  king: { id: 'king', name: 'キング', capColor: '#ff8f00', bodyColor: '#e65100', desc: '歴戦の傭兵（攻撃+22%・速度+4%）', atkMult: 1.22, spdMult: 1.04 },
+  yang: { id: 'yang', name: 'マスター・ヤン', capColor: '#111111', bodyColor: '#ffffff', isPanda: true, desc: '【SS級】パンダ拳法家（攻撃+35%・気功波援護）', atkMult: 1.35, spdMult: 1.12 }
 };
 
+// ペット4種（覚醒クロちゃん追加）
 const PETS = {
   dog: { id: 'dog', name: 'レックス(犬)', icon: '🐕', desc: '近くの敵に噛みついて素早く攻撃！', cooldown: 40, dmg: 18 },
   frog: { id: 'frog', name: 'クロちゃん(蛙)', icon: '🐸', desc: '貫通する毒の泡を吐き出して援護！', cooldown: 55, dmg: 24 },
-  eagle: { id: 'eagle', name: 'ムーリカ(鷹)', icon: '🦅', desc: '高速の羽根手裏剣を連射する最強ペット！', cooldown: 32, dmg: 28 }
+  eagle: { id: 'eagle', name: 'ムーリカ(鷹)', icon: '🦅', desc: '高速の羽根手裏剣を連射する強ペット！', cooldown: 32, dmg: 28 },
+  awakenedFrog: { id: 'awakenedFrog', name: '覚醒クロちゃん', icon: '🐲', desc: '【SS級】全方位に毒炎弾を連射する最強相棒！', cooldown: 24, dmg: 40 }
 };
 
-// 3. 永続セーブデータ（過去バージョンのデータも自動引き継ぎ・統合）
+// 3. 永続セーブデータ（完全引き継ぎ対応）
 const SAVE_KEY = 'miniSurvivorMasterSave';
 
 function loadAndMigrateSaveData() {
@@ -145,6 +157,8 @@ function loadAndMigrateSaveData() {
     selectedPet: 'dog',
     unlockedPets: ['dog'],
     talents: { atk: 1, hp: 1, spd: 1, heal: 1 },
+    slotLevels: { weapon: 1, necklace: 1, gloves: 1, armor: 1, belt: 1, boots: 1 },
+    dexUnlocked: ['kunai', 'metalSuit'],
     bag: [
       { uid: 1, masterId: 'kunai', grade: 0 },
       { uid: 2, masterId: 'metalSuit', grade: 0 }
@@ -157,42 +171,10 @@ function loadAndMigrateSaveData() {
   };
 
   let current = JSON.parse(localStorage.getItem(SAVE_KEY)) || defaultSave;
-  if (!current.migratedOldKeys) current.migratedOldKeys = [];
-
-  // 過去バージョンのキーが残っていれば一度だけデータを引き継ぐ
-  const oldKeys = ['miniSurvivorSave', 'miniSurvivorEvolveSave', 'miniSurvivorGrandSave'];
-  oldKeys.forEach(oldKey => {
-    if (current.migratedOldKeys.includes(oldKey)) return;
-    const raw = localStorage.getItem(oldKey);
-    if (!raw) return;
-    try {
-      const old = JSON.parse(raw);
-      if (old.gems) current.gems += old.gems;
-      if (old.coins) current.coins += old.coins;
-      if (old.maxStage && old.maxStage > current.maxStage) current.maxStage = old.maxStage;
-      if (old.talents) {
-        current.talents.atk = Math.max(current.talents.atk, old.talents.atk || 1);
-        current.talents.hp = Math.max(current.talents.hp, old.talents.hp || 1);
-        current.talents.spd = Math.max(current.talents.spd, old.talents.spd || 1);
-      }
-      if (Array.isArray(old.unlockedWeapons)) {
-        old.unlockedWeapons.forEach(wId => {
-          if (GEAR_MASTER[wId] && !current.bag.some(b => b.masterId === wId)) {
-            const uid = current.nextUid++;
-            current.bag.push({ uid, masterId: wId, grade: GEAR_MASTER[wId].tier === 'S' ? 2 : 1 });
-            if (old.equippedWeapon === wId) current.equipped.weapon = uid;
-          }
-        });
-      }
-      if (Array.isArray(old.bag)) {
-        old.bag.forEach(item => {
-          if (GEAR_MASTER[item.masterId]) {
-            current.bag.push({ uid: current.nextUid++, masterId: item.masterId, grade: item.grade || 0 });
-          }
-        });
-      }
-      current.migratedOldKeys.push(oldKey);
-    } catch (e) {}
+  if (!current.slotLevels) current.slotLevels = { weapon: 1, necklace: 1, gloves: 1, armor: 1, belt: 1, boots: 1 };
+  if (!current.dexUnlocked) current.dexUnlocked = [];
+  current.bag.forEach(item => {
+    if (!current.dexUnlocked.includes(item.masterId)) current.dexUnlocked.push(item.masterId);
   });
 
   localStorage.setItem(SAVE_KEY, JSON.stringify(current));
@@ -207,27 +189,54 @@ function saveGame() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
   updateLobbyUI();
 }
-// 装備による合計ステータス計算
+// 図鑑ボーナス計算（解放装備1種につき ATK+3% / HP+3%）
+function getDexBonus() {
+  const count = saveData.dexUnlocked.length;
+  return { count, mult: 1 + count * 0.03, pct: count * 3 };
+}
+
+// 装備一括レベル強化コスト計算
+function getUpgradeAllCost() {
+  const avgLv = Math.floor(Object.values(saveData.slotLevels).reduce((a, b) => a + b, 0) / 6);
+  return avgLv * 120;
+}
+
+function upgradeEquippedGears() {
+  const cost = getUpgradeAllCost();
+  if (saveData.coins < cost) return;
+  saveData.coins -= cost;
+  Object.keys(saveData.slotLevels).forEach(slot => {
+    saveData.slotLevels[slot]++;
+  });
+  playSE('levelup');
+  saveGame();
+}
+
+// 装備・レベル・図鑑・キャラによる合計ステータス計算
 function getPlayerTotalStats() {
   let totalAtk = 50 + (saveData.talents.atk - 1) * 15;
   let totalHp = 120 + (saveData.talents.hp - 1) * 35;
   let spdMult = 1 + (saveData.talents.spd - 1) * 0.05;
   let hasRevive = false;
 
-  Object.values(saveData.equipped).forEach(uid => {
+  Object.entries(saveData.equipped).forEach(([slot, uid]) => {
     if (!uid) return;
     const item = saveData.bag.find(i => i.uid === uid);
     if (!item) return;
     const master = GEAR_MASTER[item.masterId];
+    const slotLv = saveData.slotLevels[slot] || 1;
     const gradeMult = 1 + item.grade * 0.45;
-    totalAtk += Math.floor((master.baseAtk || 0) * gradeMult);
-    totalHp += Math.floor((master.baseHp || 0) * gradeMult);
+    const lvMult = 1 + (slotLv - 1) * 0.12;
+    totalAtk += Math.floor((master.baseAtk || 0) * gradeMult * lvMult);
+    totalHp += Math.floor((master.baseHp || 0) * gradeMult * lvMult);
     if (master.spdBonus) spdMult += master.spdBonus;
     if (master.revive || (master.slot === 'armor' && item.grade >= 3)) hasRevive = true;
   });
 
   const surv = SURVIVORS[saveData.selectedSurvivor] || SURVIVORS.common;
-  totalAtk = Math.floor(totalAtk * surv.atkMult);
+  const dex = getDexBonus();
+  totalAtk = Math.floor(totalAtk * surv.atkMult * dex.mult);
+  totalHp = Math.floor(totalHp * dex.mult);
   spdMult *= surv.spdMult;
 
   const weaponItem = saveData.bag.find(i => i.uid === saveData.equipped.weapon);
@@ -324,6 +333,7 @@ function pullCrate(times) {
   playSE('levelup');
 
   const allGears = Object.values(GEAR_MASTER);
+  const ssGears = allGears.filter(g => g.tier === 'SS');
   const sGears = allGears.filter(g => g.tier === 'S');
   const aGears = allGears.filter(g => g.tier === 'A');
   const bGears = allGears.filter(g => g.tier === 'B');
@@ -332,7 +342,7 @@ function pullCrate(times) {
 
   for (let t = 0; t < times; t++) {
     const r = Math.random();
-    if (r < 0.12) {
+    if (r < 0.14) {
       const lockedSurvs = Object.keys(SURVIVORS).filter(id => !saveData.unlockedSurvivors.includes(id));
       const lockedPets = Object.keys(PETS).filter(id => !saveData.unlockedPets.includes(id));
       if (lockedSurvs.length > 0 && Math.random() < 0.5) {
@@ -353,10 +363,13 @@ function pullCrate(times) {
     let chosen = bGears[0];
     let grade = 0;
     const gr = Math.random();
-    if (gr < 0.08) {
+    if (gr < 0.025) {
+      chosen = ssGears[Math.floor(Math.random() * ssGears.length)];
+      grade = 3; // SS級は紫グレード排出
+    } else if (gr < 0.10) {
       chosen = sGears[Math.floor(Math.random() * sGears.length)];
-      grade = 2;
-    } else if (gr < 0.40) {
+      grade = 2; // S級は青グレード排出
+    } else if (gr < 0.45) {
       chosen = aGears[Math.floor(Math.random() * aGears.length)];
       grade = 1;
     } else {
@@ -365,7 +378,9 @@ function pullCrate(times) {
     }
 
     saveData.bag.push({ uid: saveData.nextUid++, masterId: chosen.id, grade: grade });
-    const color = chosen.tier === 'S' ? '#ff1744' : (chosen.tier === 'A' ? '#ffd54f' : '#fff');
+    if (!saveData.dexUnlocked.includes(chosen.id)) saveData.dexUnlocked.push(chosen.id);
+
+    const color = chosen.tier === 'SS' ? '#00e5ff' : (chosen.tier === 'S' ? '#ff1744' : (chosen.tier === 'A' ? '#ffd54f' : '#fff'));
     logHtml += `<span style="color:${color};">[${chosen.tier}] ${chosen.icon} ${chosen.name} (${GRADE_NAMES[grade].split('(')[0]})</span><br>`;
   }
 
@@ -394,26 +409,30 @@ function updateLobbyUI() {
     document.getElementById(`t-${t}-cost`).innerText = `🪙 ${getTalentCost(t)}`;
   });
 
+  // 6部位スロット＋レベル表示
   const defaultIcons = { weapon: '🗡️', necklace: '📿', gloves: '🧤', armor: '🦺', belt: '🎗️', boots: '👢' };
   Object.keys(defaultIcons).forEach(slot => {
     const el = document.getElementById(`slot-${slot}`);
     const uid = saveData.equipped[slot];
     const item = uid ? saveData.bag.find(i => i.uid === uid) : null;
+    const lv = saveData.slotLevels[slot] || 1;
     if (item) {
       const m = GEAR_MASTER[item.masterId];
-      el.innerText = m.icon;
-      el.className = `gear-slot grade-${item.grade}`;
+      el.innerHTML = `${m.icon}<span class="slot-lv-tag">Lv.${lv}</span>`;
+      el.className = `gear-slot grade-${item.grade} ${m.tier === 'SS' ? 'tier-SS' : ''}`;
       el.style.opacity = '1';
     } else {
-      el.innerText = defaultIcons[slot];
+      el.innerHTML = `${defaultIcons[slot]}<span class="slot-lv-tag">Lv.${lv}</span>`;
       el.className = 'gear-slot';
-      el.style.opacity = '0.4';
+      el.style.opacity = '0.45';
     }
   });
 
   const stats = getPlayerTotalStats();
   document.getElementById('total-power-text').innerText = `ATK: ${stats.totalAtk} / HP: ${stats.totalHp}`;
+  document.getElementById('btn-upgrade-gear').innerText = `⬆️ 装備一括強化 (🪙${getUpgradeAllCost()})`;
 
+  // バッグ一覧
   const bagGrid = document.getElementById('gear-bag-grid');
   bagGrid.innerHTML = '';
   const filteredBag = activeGearFilter ? saveData.bag.filter(i => GEAR_MASTER[i.masterId].slot === activeGearFilter) : saveData.bag;
@@ -423,12 +442,13 @@ function updateLobbyUI() {
     const m = GEAR_MASTER[item.masterId];
     const isEquipped = saveData.equipped[m.slot] === item.uid;
     const div = document.createElement('div');
-    div.className = `bag-item grade-${item.grade} ${isEquipped ? 'equipped-mark' : ''}`;
+    div.className = `bag-item grade-${item.grade} ${m.tier === 'SS' ? 'tier-SS' : ''} ${isEquipped ? 'equipped-mark' : ''}`;
     div.innerHTML = `${m.icon}<span class="bag-name">${m.name}</span>`;
     div.onclick = () => equipGear(item.uid);
     bagGrid.appendChild(div);
   });
 
+  // 合成一覧
   const mergeGrid = document.getElementById('merge-list-grid');
   mergeGrid.innerHTML = '';
   const counts = {};
@@ -443,13 +463,14 @@ function updateLobbyUI() {
     const cnt = counts[key];
     const canMerge = cnt >= 3 && grade < 5;
     const div = document.createElement('div');
-    div.className = `bag-item grade-${grade}`;
+    div.className = `bag-item grade-${grade} ${m.tier === 'SS' ? 'tier-SS' : ''}`;
     div.style.opacity = canMerge ? '1' : '0.45';
     div.innerHTML = `${m.icon}<span class="bag-name">${m.name}<br>(${cnt}/3)</span>`;
     if (canMerge) div.onclick = () => mergeGear(mId, grade);
     mergeGrid.appendChild(div);
   });
 
+  // サバイバー＆ペット選択
   const charRow = document.getElementById('char-select-row');
   charRow.innerHTML = '';
   Object.values(SURVIVORS).forEach(s => {
@@ -458,7 +479,7 @@ function updateLobbyUI() {
     const div = document.createElement('div');
     div.className = `select-card ${selected ? 'selected' : ''}`;
     div.style.opacity = unlocked ? '1' : '0.4';
-    div.innerHTML = `<div style="width:18px;height:18px;border-radius:50%;background:${s.capColor};margin:4px auto;border:2px solid #fff;"></div><div style="font-size:11px; font-weight:bold;">${unlocked ? s.name : '🔒未解放'}</div>`;
+    div.innerHTML = `<div style="width:20px;height:20px;border-radius:50%;background:${s.isPanda ? '#fff' : s.capColor};margin:2px auto;border:2px solid #000;"></div><div style="font-size:11px; font-weight:bold;">${unlocked ? s.name : '🔒未解放'}</div><div style="font-size:9px; color:#b0bec5;">${s.desc}</div>`;
     if (unlocked) div.onclick = () => { saveData.selectedSurvivor = s.id; saveGame(); playSE('gem'); };
     charRow.appendChild(div);
   });
@@ -471,8 +492,22 @@ function updateLobbyUI() {
     const div = document.createElement('div');
     div.className = `select-card ${selected ? 'selected' : ''}`;
     div.style.opacity = unlocked ? '1' : '0.4';
-    div.innerHTML = `<div style="font-size:26px;">${unlocked ? p.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${p.name}</div>`;
+    div.innerHTML = `<div style="font-size:24px;">${unlocked ? p.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${p.name}</div><div style="font-size:9px; color:#b0bec5;">${p.desc}</div>`;
     if (unlocked) div.onclick = () => { saveData.selectedPet = p.id; saveGame(); playSE('gem'); };
     petRow.appendChild(div);
+  });
+
+  // 装備図鑑一覧
+  const dex = getDexBonus();
+  document.getElementById('dex-bonus-text').innerText = `図鑑解放ボーナス(${dex.count}/${Object.keys(GEAR_MASTER).length})：ATK +${dex.pct}% / HP +${dex.pct}%`;
+  const dexGrid = document.getElementById('dex-list-grid');
+  dexGrid.innerHTML = '';
+  Object.values(GEAR_MASTER).forEach(m => {
+    const has = saveData.dexUnlocked.includes(m.id);
+    const div = document.createElement('div');
+    div.className = `bag-item ${m.tier === 'SS' ? 'tier-SS' : ''}`;
+    div.style.opacity = has ? '1' : '0.3';
+    div.innerHTML = `${has ? m.icon : '❓'}<span class="bag-name">[${m.tier}] ${m.name}</span>`;
+    dexGrid.appendChild(div);
   });
 }
