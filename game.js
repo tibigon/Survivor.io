@@ -1,259 +1,10 @@
-// 1. サウンドエンジン
-let audioCtx = null;
-let soundEnabled = true;
-let bgmInterval = null;
+// メインゲームループ・バトル進行・ラッシュ演出・ペット共闘・スキル制御
 
-function initAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-}
-
-function toggleSound() {
-  soundEnabled = !soundEnabled;
-  document.getElementById('sound-toggle').innerText = soundEnabled ? '🔊' : '🔇';
-  if (!soundEnabled && bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
-}
-
-function playSE(type) {
-  if (!soundEnabled) return;
-  initAudio();
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.connect(gain); gain.connect(audioCtx.destination);
-
-  if (type === 'shoot') {
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    osc.start(now); osc.stop(now + 0.08);
-  } else if (type === 'slash') {
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(300, now);
-    osc.frequency.exponentialRampToValueAtTime(80, now + 0.14);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.start(now); osc.stop(now + 0.14);
-  } else if (type === 'hit') {
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(60, now + 0.05);
-    gain.gain.setValueAtTime(0.05, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-    osc.start(now); osc.stop(now + 0.05);
-  } else if (type === 'gem') {
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, now);
-    osc.frequency.setValueAtTime(1180, now + 0.04);
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.start(now); osc.stop(now + 0.09);
-  } else if (type === 'levelup') {
-    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = 'triangle'; o.connect(g); g.connect(audioCtx.destination);
-      o.frequency.setValueAtTime(freq, now + idx * 0.07);
-      g.gain.setValueAtTime(0.12, now + idx * 0.07);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.25);
-      o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.25);
-    });
-  } else if (type === 'boom') {
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(120, now);
-    osc.frequency.exponentialRampToValueAtTime(25, now + 0.45);
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-    osc.start(now); osc.stop(now + 0.45);
-  }
-}
-
-function startBGM() {
-  if (bgmInterval) clearInterval(bgmInterval);
-  const notes = [146.83, 146.83, 174.61, 146.83, 220.00, 207.65, 196.00, 174.61];
-  let step = 0;
-  bgmInterval = setInterval(() => {
-    if (!soundEnabled || isPaused || isGameOver || gameState !== 'playing') return;
-    initAudio();
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(notes[step % notes.length], now);
-    gain.gain.setValueAtTime(0.04, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(now); osc.stop(now + 0.18);
-    step++;
-  }, 220);
-}
-
-// 2. セーブデータ・全8種メイン武器・ガチャ設定
-const WEAPONS = {
-  kunai: {
-    id: 'kunai', name: 'クナイ', rarity: 'B', icon: '🗡️',
-    evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll',
-    desc: '自動追尾連射（★5＋経験値書で幽霊手裏剣にイボルブ）', cooldown: 32, dmg: 18
-  },
-  katana: {
-    id: 'katana', name: 'カタナ', rarity: 'B', icon: '🔪',
-    evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor',
-    desc: '前後同時斬撃（★5＋浪人の鎧で妖刀・村正にイボルブ）', cooldown: 40, dmg: 26
-  },
-  shotgun: {
-    id: 'shotgun', name: 'ショットガン', rarity: 'A', icon: '🔫',
-    evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might',
-    desc: '扇状散弾（★5＋強力弾頭でガトリングにイボルブ）', cooldown: 56, dmg: 15
-  },
-  revolver: {
-    id: 'revolver', name: 'リボルバー', rarity: 'A', icon: '🧨',
-    evoName: '死神の双銃', evoIcon: '💀', evoPair: 'ammoThruster',
-    desc: '超高威力貫通弾（★5＋推進器で死神の双銃にイボルブ）', cooldown: 44, dmg: 38
-  },
-  bat: {
-    id: 'bat', name: '野球バット', rarity: 'A', icon: '🏏',
-    evoName: 'ルシール', evoIcon: '🩸', evoPair: 'heart',
-    desc: '広範囲なぎ払い（★5＋フィットネスで全方位ルシールにイボルブ）', cooldown: 46, dmg: 32
-  },
-  lightchaser: {
-    id: 'lightchaser', name: 'ライトチェイサー', rarity: 'S', icon: '⚔️',
-    evoName: 'エターナルライト', evoIcon: '🌟', evoPair: 'rapid',
-    desc: '【最強S級】貫通剣気波（★5＋弾倉で全方位剣陣にイボルブ）', cooldown: 36, dmg: 45
-  },
-  voidpower: {
-    id: 'voidpower', name: '破壊の力', rarity: 'S', icon: '🕳️',
-    evoName: '暗黒の星', evoIcon: '🌌', evoPair: 'exoBracer',
-    desc: '【最強S級】敵を吸い込むブラックホール生成（★5＋外骨格で進化）', cooldown: 68, dmg: 24
-  },
-  chaos: {
-    id: 'chaos', name: '混沌の剣', rarity: 'S', icon: '🔱',
-    evoName: '魂の裁決者', evoIcon: '👑', evoPair: 'magnet',
-    desc: '【最強S級】敵を自動追尾して斬り刻む光剣（★5＋磁石で進化）', cooldown: 28, dmg: 34
-  }
-};
-
-let saveData = JSON.parse(localStorage.getItem('miniSurvivorEvolveSave')) || {
-  gems: 300,
-  coins: 0,
-  maxStage: 1,
-  unlockedWeapons: ['kunai'],
-  equippedWeapon: 'kunai',
-  talents: { atk: 1, hp: 1, spd: 1 }
-};
-if (!saveData.talents) saveData.talents = { atk: 1, hp: 1, spd: 1 };
-if (saveData.coins === undefined) saveData.coins = 0;
-
-let selectedStage = saveData.maxStage;
-
-function saveGame() {
-  localStorage.setItem('miniSurvivorEvolveSave', JSON.stringify(saveData));
-  updateHomeUI();
-}
-
-function getTalentCost(type) {
-  return saveData.talents[type] * 100;
-}
-
-function upgradeTalent(type) {
-  const cost = getTalentCost(type);
-  if (saveData.coins < cost) return;
-  saveData.coins -= cost;
-  saveData.talents[type]++;
-  playSE('levelup');
-  saveGame();
-}
-
-function updateHomeUI() {
-  document.getElementById('home-gems').innerText = saveData.gems;
-  document.getElementById('home-coins').innerText = saveData.coins;
-  document.getElementById('gacha-gems').innerText = saveData.gems;
-  document.getElementById('max-stage-text').innerText = saveData.maxStage;
-  document.getElementById('selected-stage-text').innerText = selectedStage;
-  document.getElementById('stage-reward-text').innerText = `報酬: 💎${100 + selectedStage * 50} / 🪙${150 + selectedStage * 100}`;
-
-  ['atk', 'hp', 'spd'].forEach(t => {
-    document.getElementById(`t-${t}-lv`).innerText = saveData.talents[t];
-    document.getElementById(`t-${t}-cost`).innerText = `🪙 ${getTalentCost(t)}`;
-  });
-
-  const w = WEAPONS[saveData.equippedWeapon] || WEAPONS.kunai;
-  const panel = document.getElementById('home-equip-panel');
-  panel.className = `equip-panel rarity-${w.rarity}`;
-  document.getElementById('home-weapon-icon').innerText = w.icon;
-  document.getElementById('home-weapon-name').innerText = `[${w.rarity}] ${w.name}`;
-  document.getElementById('home-weapon-desc').innerText = w.desc;
-
-  const inv = document.getElementById('weapon-inventory');
-  inv.innerHTML = '';
-  Object.values(WEAPONS).forEach(wp => {
-    const unlocked = saveData.unlockedWeapons.includes(wp.id);
-    const equipped = saveData.equippedWeapon === wp.id;
-    const div = document.createElement('div');
-    div.className = `w-slot rarity-${wp.rarity} ${unlocked ? 'unlocked' : ''} ${equipped ? 'equipped' : ''}`;
-    div.innerHTML = `<div style="font-size:22px;">${unlocked ? wp.icon : '🔒'}</div><div style="font-size:9px; font-weight:bold;">[${wp.rarity}] ${wp.name}</div>`;
-    if (unlocked) {
-      div.onclick = () => { saveData.equippedWeapon = wp.id; saveGame(); playSE('gem'); };
-    }
-    inv.appendChild(div);
-  });
-}
-
-function changeStage(delta) {
-  selectedStage = Math.max(1, Math.min(saveData.maxStage, selectedStage + delta));
-  updateHomeUI();
-  playSE('hit');
-}
-
-function openGacha() {
-  document.getElementById('gacha-modal').style.display = 'flex';
-  updateHomeUI();
-}
-function closeGacha() {
-  document.getElementById('gacha-modal').style.display = 'none';
-}
-
-function pullGacha() {
-  if (saveData.gems < 100) {
-    document.getElementById('gacha-result-text').innerText = 'ジェムが足りません！ステージを遊んで集めよう';
-    return;
-  }
-  saveData.gems -= 100;
-  playSE('levelup');
-
-  const chest = document.getElementById('gacha-chest');
-  chest.style.transform = 'scale(1.3) rotate(10deg)';
-  setTimeout(() => chest.style.transform = 'scale(1) rotate(0deg)', 200);
-
-  // 排出率：S級(8%), A級(32%), B級(60%)
-  const rand = Math.random();
-  const sPool = ['lightchaser', 'voidpower', 'chaos'];
-  const aPool = ['shotgun', 'revolver', 'bat'];
-  const bPool = ['kunai', 'katana'];
-
-  let pulledId = 'kunai';
-  if (rand < 0.08) pulledId = sPool[Math.floor(Math.random() * sPool.length)];
-  else if (rand < 0.40) pulledId = aPool[Math.floor(Math.random() * aPool.length)];
-  else pulledId = bPool[Math.floor(Math.random() * bPool.length)];
-
-  const wp = WEAPONS[pulledId];
-  const isNew = !saveData.unlockedWeapons.includes(pulledId);
-  if (isNew) {
-    saveData.unlockedWeapons.push(pulledId);
-    saveData.equippedWeapon = pulledId;
-    document.getElementById('gacha-result-text').innerHTML = `🎉 NEW! <span style="color:${wp.rarity==='S'?'#ff1744':'#ffd54f'}">[${wp.rarity}] ${wp.name}</span> を獲得＆装備！`;
-  } else {
-    saveData.gems += 40;
-    document.getElementById('gacha-result-text').innerHTML = `[${wp.rarity}] ${wp.name}（所持済みのため💎40還元）`;
-  }
-  saveGame();
-}
-// 3. ゲーム本編の変数と初期化
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-let gameState = 'home';
+let gameState = 'lobby';
+let gameMode = 'normal';
 let isPaused = false;
 let isGameOver = false;
 let frameCount = 0;
@@ -263,8 +14,12 @@ let battleCoins = 0;
 let screenFlash = 0;
 let midBossSpawned = false;
 let finalBossSpawned = false;
+let rush30Done = false;
+let rush60Done = false;
+let rushBossTimer = 0;
 
 let player = {};
+let petObj = null;
 let enemies = [];
 let enemyBullets = [];
 let bullets = [];
@@ -298,9 +53,10 @@ canvas.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', () => { touchStart = null; touchCurrent = null; });
 
-function startGame() {
+function startGame(mode = 'normal') {
   initAudio();
   gameState = 'playing';
+  gameMode = mode;
   isPaused = false;
   isGameOver = false;
   frameCount = 0;
@@ -309,27 +65,31 @@ function startGame() {
   battleCoins = 0;
   midBossSpawned = false;
   finalBossSpawned = false;
+  rush30Done = false;
+  rush60Done = false;
+  rushBossTimer = 0;
 
-  const wp = WEAPONS[saveData.equippedWeapon] || WEAPONS.kunai;
-  const atkBonus = 1 + (saveData.talents.atk - 1) * 0.12;
-  const hpBonus = (saveData.talents.hp - 1) * 25;
-  const spdBonus = 1 + (saveData.talents.spd - 1) * 0.05;
+  const stats = getPlayerTotalStats();
+  const wp = stats.weaponMaster;
+  const healMult = 1 + (saveData.talents.heal - 1) * 0.15;
 
   player = {
     x: 0, y: 0, radius: 18,
-    speed: 3.3 * spdBonus,
-    hp: 120 + hpBonus, maxHp: 120 + hpBonus,
+    speed: 3.3 * stats.spdMult,
+    hp: stats.totalHp, maxHp: stats.totalHp,
+    hasRevive: stats.hasRevive,
+    healMult: healMult,
     lv: 1, xp: 0, nextXp: 10, xpMult: 1.0,
     facing: 1, aimAngle: 0, walkCycle: 0,
     weaponId: wp.id,
     baseDamage: wp.dmg,
-    damageMult: atkBonus,
+    damageMult: stats.totalAtk / 50,
     armorMult: 1.0,
     durationMult: 1.0,
     attackCooldown: wp.cooldown,
     attackTimer: 0,
     extraProjectiles: 0,
-    magnetRange: 85,
+    magnetRange: 90,
     guardianCount: 0, guardianAngle: 0,
     lightningLv: 0, lightningTimer: 0,
     molotovLv: 0, molotovTimer: 0,
@@ -338,6 +98,16 @@ function startGame() {
     droneBLv: 0, droneBTimer: 0,
     soccerLv: 0,
     forceLv: 0
+  };
+
+  const petData = PETS[saveData.selectedPet] || PETS.dog;
+  petObj = {
+    x: -28, y: 12,
+    icon: petData.icon,
+    id: petData.id,
+    cooldown: petData.cooldown,
+    dmg: petData.dmg,
+    timer: 0
   };
 
   enemies = []; enemyBullets = []; bullets = []; slashes = [];
@@ -357,20 +127,21 @@ function startGame() {
 
   for (let i = 0; i < 6; i++) spawnCrate();
 
-  document.getElementById('home-screen').style.display = 'none';
+  document.getElementById('lobby-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   document.getElementById('boss-hud').style.display = 'none';
+  document.getElementById('rush-banner').style.display = 'none';
   startBGM();
 }
 
 function returnHome() {
-  gameState = 'home';
+  gameState = 'lobby';
   if (bgmInterval) clearInterval(bgmInterval);
   document.getElementById('result-modal').style.display = 'none';
   document.getElementById('pause-modal').style.display = 'none';
   document.getElementById('hud').style.display = 'none';
-  document.getElementById('home-screen').style.display = 'flex';
-  updateHomeUI();
+  document.getElementById('lobby-screen').style.display = 'flex';
+  updateLobbyUI();
 }
 
 function quitToHome() {
@@ -379,13 +150,12 @@ function quitToHome() {
   returnHome();
 }
 
-// 4. 全スキル＆イボルブ（ドローン合体含む）定義
 const SKILL_DEFS = {
-  mainWeapon: { id: 'mainWeapon', cat: 'weapon', title: 'メイン武器強化', maxLv: 5, icon: '⚔️', pairIcon: () => WEAPONS[player.weaponId].evoPair, desc: '装備武器の威力と攻撃数がアップ！',
+  mainWeapon: { id: 'mainWeapon', cat: 'weapon', title: 'メイン武器強化', maxLv: 5, icon: '⚔️', pairIcon: () => GEAR_MASTER[player.weaponId].evoPair, desc: '装備武器の威力と攻撃数がアップ！',
     apply: () => { player.damageMult += 0.25; if (skillState.mainWeapon % 2 === 0) player.extraProjectiles += 1; } },
-  droneA: { id: 'droneA', cat: 'weapon', title: 'タイプAドローン', maxLv: 5, icon: '🛸', pairIcon: '🛰️', desc: '白ミサイルを連射（タイプBドローン★5と合体で破壊者に進化）',
+  droneA: { id: 'droneA', cat: 'weapon', title: 'タイプAドローン', maxLv: 5, icon: '🛸', pairIcon: '🛰️', desc: '白ミサイルを連射（タイプB★5と合体で破壊者に進化）',
     apply: () => { player.droneALv += 1; } },
-  droneB: { id: 'droneB', cat: 'weapon', title: 'タイプBドローン', maxLv: 5, icon: '🛰️', pairIcon: '🛸', desc: '黒ミサイルを連射（タイプAドローン★5と合体で破壊者に進化）',
+  droneB: { id: 'droneB', cat: 'weapon', title: 'タイプBドローン', maxLv: 5, icon: '🛰️', pairIcon: '🛸', desc: '黒ミサイルを連射（タイプA★5と合体で破壊者に進化）',
     apply: () => { player.droneBLv += 1; } },
   soccer: { id: 'soccer', cat: 'weapon', title: 'サッカーボール', maxLv: 5, icon: '⚽', pairIcon: '👟', desc: '敵に当たって跳ね回る（★5＋スポーツ靴で量子ボール進化）',
     apply: () => { player.soccerLv += 1; spawnSoccerBall(); } },
@@ -400,13 +170,12 @@ const SKILL_DEFS = {
   drill: { id: 'drill', cat: 'weapon', title: 'ドリルショット', maxLv: 5, icon: '🔩', pairIcon: '🚀', desc: '飛び回り敵を貫通（★5＋推進器でホイッスル進化）',
     apply: () => { player.drillLv += 1; spawnDrill(); } },
 
-  // 補助スキル（パッシブ）
   rapid: { id: 'rapid', cat: 'passive', title: 'エネルギー弾倉', maxLv: 5, icon: '🔋', desc: '攻撃クールダウンが 12% 短縮',
     apply: () => { player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.88)); } },
   might: { id: 'might', cat: 'passive', title: '強力弾頭', maxLv: 5, icon: '💥', desc: '全攻撃ダメージが +20% アップ',
     apply: () => { player.damageMult += 0.2; } },
   heart: { id: 'heart', cat: 'passive', title: 'フィットネス', maxLv: 5, icon: '❤️', desc: '最大HP+35 ＆ HPを50回復',
-    apply: () => { player.maxHp += 35; player.hp = Math.min(player.maxHp, player.hp + 50); } },
+    apply: () => { player.maxHp += 35; player.hp = Math.min(player.maxHp, player.hp + 50 * player.healMult); } },
   sportShoes: { id: 'sportShoes', cat: 'passive', title: 'スポーツ靴', maxLv: 5, icon: '👟', desc: '移動速度が +12% アップ',
     apply: () => { player.speed *= 1.12; } },
   roninArmor: { id: 'roninArmor', cat: 'passive', title: '浪人の鎧', maxLv: 5, icon: '🛡️', desc: '受けるダメージを 10% 軽減',
@@ -425,7 +194,7 @@ const SKILL_DEFS = {
 
 function getAvailableEvolutions() {
   const evos = [];
-  const wp = WEAPONS[player.weaponId];
+  const wp = GEAR_MASTER[player.weaponId];
   if (skillState.mainWeapon >= 5 && skillState[wp.evoPair] >= 1 && !evoState.mainWeapon) {
     evos.push({
       id: 'evo_main', cat: 'evo', title: `【EVO】${wp.evoName}`, icon: wp.evoIcon,
@@ -433,7 +202,6 @@ function getAvailableEvolutions() {
       apply: () => { evoState.mainWeapon = true; player.attackCooldown = Math.max(7, Math.floor(player.attackCooldown * 0.55)); player.damageMult += 0.4; }
     });
   }
-  // ドローンA＆B 合体イボルブ（武器枠が1つ空く！）
   if (skillState.droneA >= 5 && skillState.droneB >= 5 && !evoState.destroyer) {
     evos.push({
       id: 'evo_destroyer', cat: 'evo', title: '【合体EVO】破壊者', icon: '🤖',
@@ -485,7 +253,6 @@ function getAvailableEvolutions() {
   }
   return evos;
 }
-
 function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
   isPaused = true;
   playSE('levelup');
@@ -495,7 +262,6 @@ function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
   container.innerHTML = '';
 
   let choices = getAvailableEvolutions();
-
   const ownedWeapons = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'weapon' && skillState[k] > 0).length;
   const ownedPassives = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'passive' && skillState[k] > 0).length;
 
@@ -551,7 +317,6 @@ function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
   modal.style.display = 'flex';
 }
 
-// 宝箱ルーレット演出
 let rouletteResultSkill = null;
 function startChestRoulette() {
   isPaused = true;
@@ -602,14 +367,13 @@ function closeRoulette() {
   isPaused = false;
 }
 
-// ポーズ画面
 function openPauseModal() {
   isPaused = true;
   const wGrid = document.getElementById('pause-weapons');
   const pGrid = document.getElementById('pause-passives');
   wGrid.innerHTML = ''; pGrid.innerHTML = '';
 
-  const wp = WEAPONS[player.weaponId];
+  const wp = GEAR_MASTER[player.weaponId];
   const weaponKeys = ['mainWeapon', 'droneA', 'droneB', 'soccer', 'forceField', 'guardian', 'lightning', 'molotov', 'drill'];
   let wCount = 0;
   weaponKeys.forEach(k => {
@@ -650,11 +414,30 @@ function closePauseModal() {
   document.getElementById('pause-modal').style.display = 'none';
   isPaused = false;
 }
-// 5. 敵・ボス・木箱・サブ武器生成
+
+function triggerHordeRush() {
+  playSE('boom');
+  const banner = document.getElementById('rush-banner');
+  banner.style.display = 'block';
+  setTimeout(() => banner.style.display = 'none', 3500);
+
+  for (let i = 0; i < 28; i++) {
+    const a = (Math.PI * 2 / 28) * i;
+    enemies.push({
+      x: player.x + Math.cos(a) * 340,
+      y: player.y + Math.sin(a) * 340,
+      kind: 'normal', isBoss: false,
+      radius: 14, speed: 2.1, hp: 18, maxHp: 18,
+      knockbackResist: 1.0, shootTimer: 0, hitFlash: 0, slowTimer: 0
+    });
+  }
+}
+
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
   const stageMult = 1 + (selectedStage - 1) * 0.45;
   const timeMult = 1 + (elapsedSec / 22);
+  const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
   const angle = Math.random() * Math.PI * 2;
   const dist = 480;
 
@@ -668,7 +451,7 @@ function spawnEnemy() {
     y: player.y + Math.sin(angle) * dist,
     kind: kind, isBoss: false,
     radius: kind === 'charger' ? 22 : 15,
-    speed: kind === 'charger' ? 2.1 : (kind === 'spitter' ? 1.2 : 1.5),
+    speed: (kind === 'charger' ? 2.1 : (kind === 'spitter' ? 1.2 : 1.5)) * hyperMult,
     hp: Math.floor((kind === 'charger' ? 85 : 26) * stageMult * timeMult),
     maxHp: Math.floor((kind === 'charger' ? 85 : 26) * stageMult * timeMult),
     knockbackResist: kind === 'charger' ? 0.15 : 1.0,
@@ -701,29 +484,17 @@ function spawnBoss(isFinal) {
 function spawnCrate() {
   const angle = Math.random() * Math.PI * 2;
   const dist = 160 + Math.random() * 320;
-  crates.push({
-    x: player.x + Math.cos(angle) * dist,
-    y: player.y + Math.sin(angle) * dist,
-    radius: 18, hp: 15, hitFlash: 0
-  });
+  crates.push({ x: player.x + Math.cos(angle) * dist, y: player.y + Math.sin(angle) * dist, radius: 18, hp: 15, hitFlash: 0 });
 }
 
 function spawnDrill() {
   const a = Math.random() * Math.PI * 2;
-  drills.push({
-    x: player.x, y: player.y,
-    vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5,
-    radius: 10, isEvo: evoState.drill
-  });
+  drills.push({ x: player.x, y: player.y, vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5, radius: 10, isEvo: evoState.drill });
 }
 
 function spawnSoccerBall() {
   const a = Math.random() * Math.PI * 2;
-  soccerBalls.push({
-    x: player.x, y: player.y,
-    vx: Math.cos(a) * 5.8, vy: Math.sin(a) * 5.8,
-    radius: 13, isEvo: evoState.soccer
-  });
+  soccerBalls.push({ x: player.x, y: player.y, vx: Math.cos(a) * 5.8, vy: Math.sin(a) * 5.8, radius: 13, isEvo: evoState.soccer });
 }
 
 function getNearestEnemy() {
@@ -762,8 +533,6 @@ function hitCratesAt(x, y, r, dmg) {
     }
   }
 }
-
-// 6. メイン更新ループ
 function update() {
   if (gameState !== 'playing' || isPaused || isGameOver) return;
   frameCount++;
@@ -771,8 +540,19 @@ function update() {
   if (screenFlash > 0) screenFlash--;
 
   const elapsedSec = Math.floor(playFrames / 60);
-  if (elapsedSec >= 45 && !midBossSpawned) { midBossSpawned = true; spawnBoss(false); }
-  if (elapsedSec >= 90 && !finalBossSpawned) { finalBossSpawned = true; spawnBoss(true); }
+
+  if (gameMode === 'bossRush') {
+    rushBossTimer++;
+    if (rushBossTimer >= 900 && !finalBossSpawned) {
+      rushBossTimer = 0;
+      spawnBoss(elapsedSec >= 75);
+    }
+  } else {
+    if (elapsedSec >= 30 && !rush30Done) { rush30Done = true; triggerHordeRush(); }
+    if (elapsedSec >= 60 && !rush60Done) { rush60Done = true; triggerHordeRush(); }
+    if (elapsedSec >= 45 && !midBossSpawned) { midBossSpawned = true; spawnBoss(false); }
+    if (elapsedSec >= 90 && !finalBossSpawned) { finalBossSpawned = true; spawnBoss(true); }
+  }
 
   let dx = 0, dy = 0;
   if (keys['w'] || keys['arrowup']) dy -= 1;
@@ -802,13 +582,37 @@ function update() {
   player.x += dx * player.speed;
   player.y += dy * player.speed;
 
-  const spawnRate = finalBossSpawned ? 65 : Math.max(12, 46 - Math.floor(elapsedSec / 3));
-  if (frameCount % spawnRate === 0 && enemies.length < 95) spawnEnemy();
+  // 相棒ペットの追従と攻撃
+  if (petObj) {
+    const targetX = player.x - player.facing * 26;
+    const targetY = player.y + 14;
+    petObj.x += (targetX - petObj.x) * 0.12;
+    petObj.y += (targetY - petObj.y) * 0.12;
+
+    petObj.timer++;
+    if (petObj.timer >= petObj.cooldown) {
+      const t = getNearestEnemy();
+      if (t) {
+        petObj.timer = 0;
+        const a = Math.atan2(t.y - petObj.y, t.x - petObj.x);
+        const color = petObj.id === 'frog' ? '#00e676' : (petObj.id === 'eagle' ? '#ffd54f' : '#ff8a65');
+        bullets.push({
+          x: petObj.x, y: petObj.y, vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5,
+          radius: petObj.id === 'frog' ? 8 : 5, dmg: petObj.dmg,
+          pierce: petObj.id === 'frog' ? 3 : 1, life: 50, color: color
+        });
+      }
+    }
+  }
+
+  const baseRate = gameMode === 'hyper' ? 24 : 46;
+  const spawnRate = finalBossSpawned ? 65 : Math.max(10, baseRate - Math.floor(elapsedSec / 3));
+  if (frameCount % spawnRate === 0 && enemies.length < 105) spawnEnemy();
   if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
-  // 全8種メイン武器＆イボルブ攻撃
+  // メイン武器攻撃
   player.attackTimer++;
   if (player.attackTimer >= player.attackCooldown) {
     const target = getNearestEnemy();
@@ -831,8 +635,7 @@ function update() {
         }
       } else if (player.weaponId === 'katana') {
         playSE('slash');
-        const dirs = [fireAngle, fireAngle + Math.PI];
-        dirs.forEach(dir => {
+        [fireAngle, fireAngle + Math.PI].forEach(dir => {
           slashes.push({
             x: player.x, y: player.y, angle: dir,
             radius: (isMainEvo ? 130 : 90) + player.extraProjectiles * 10,
@@ -911,7 +714,8 @@ function update() {
       }
     }
   }
-  // ブラックホール（破壊の力）更新
+
+  // ブラックホール更新
   for (let i = blackHoles.length - 1; i >= 0; i--) {
     const bh = blackHoles[i];
     bh.life--;
@@ -920,8 +724,7 @@ function update() {
       if (d < bh.radius * 1.5) {
         if (!e.isBoss && d > 8) {
           const pullA = Math.atan2(bh.y - e.y, bh.x - e.x);
-          e.x += Math.cos(pullA) * 2.4;
-          e.y += Math.sin(pullA) * 2.4;
+          e.x += Math.cos(pullA) * 2.4; e.y += Math.sin(pullA) * 2.4;
         }
         if (bh.life % 20 === 0 && d < bh.radius + e.radius) damageEnemy(e, bh.dmg * 0.5);
       }
@@ -936,7 +739,7 @@ function update() {
     }
   }
 
-  // ドローンA＆B（＆合体イボルブ「破壊者」）
+  // ドローンA＆B
   if (player.droneALv > 0 || evoState.destroyer) {
     player.droneATimer++;
     const cd = evoState.destroyer ? 10 : Math.max(18, 42 - player.droneALv * 4);
@@ -965,7 +768,7 @@ function update() {
     }
   }
 
-  // サッカーボール＆量子ボール
+  // サッカーボール
   for (const sb of soccerBalls) {
     const bSpd = sb.isEvo ? 8.5 : 6.0;
     sb.x += sb.vx; sb.y += sb.vy;
@@ -983,14 +786,13 @@ function update() {
       if (Math.hypot(sb.x - e.x, sb.y - e.y) < sb.radius + e.radius && e.hitFlash === 0) {
         damageEnemy(e, sDmg);
         const bounceA = Math.atan2(sb.y - e.y, sb.x - e.x) + (Math.random() - 0.5) * 0.6;
-        sb.vx = Math.cos(bounceA) * bSpd;
-        sb.vy = Math.sin(bounceA) * bSpd;
+        sb.vx = Math.cos(bounceA) * bSpd; sb.vy = Math.sin(bounceA) * bSpd;
         break;
       }
     }
   }
 
-  // フォースフィールド＆死神の領域
+  // フォースフィールド
   if (player.forceLv > 0 && frameCount % 22 === 0) {
     const fRadius = evoState.forceField ? 125 : (65 + player.forceLv * 10);
     const fDmg = evoState.forceField ? 24 : (6 + player.forceLv * 3);
@@ -1003,7 +805,7 @@ function update() {
     }
   }
 
-  // 火炎瓶＆インフェルノボム
+  // 火炎瓶
   if (player.molotovLv > 0) {
     player.molotovTimer++;
     const cd = evoState.molotov ? 65 : Math.max(70, 140 - player.molotovLv * 12);
@@ -1036,13 +838,12 @@ function update() {
     }
   }
 
-  // ドリルショット＆ホイッスルショット
+  // ドリル
   for (const d of drills) {
     if (d.isEvo && enemies.length > 0 && frameCount % 25 === 0) {
       const target = enemies[Math.floor(Math.random() * enemies.length)];
       const a = Math.atan2(target.y - d.y, target.x - d.x);
-      d.vx = Math.cos(a) * 8.5 * spdMult;
-      d.vy = Math.sin(a) * 8.5 * spdMult;
+      d.vx = Math.cos(a) * 8.5 * spdMult; d.vy = Math.sin(a) * 8.5 * spdMult;
     }
     d.x += d.vx; d.y += d.vy;
 
@@ -1056,13 +857,11 @@ function update() {
     const dDmg = d.isEvo ? 42 : (14 + player.drillLv * 6);
     hitCratesAt(d.x, d.y, d.radius, dDmg);
     for (const e of enemies) {
-      if (Math.hypot(d.x - e.x, d.y - e.y) < d.radius + e.radius && e.hitFlash === 0) {
-        damageEnemy(e, dDmg);
-      }
+      if (Math.hypot(d.x - e.x, d.y - e.y) < d.radius + e.radius && e.hitFlash === 0) damageEnemy(e, dDmg);
     }
   }
 
-  // 落雷＆サンダーバッテリー
+  // 落雷
   if (player.lightningLv > 0) {
     player.lightningTimer++;
     const cd = evoState.lightning ? 36 : Math.max(45, 110 - player.lightningLv * 12);
@@ -1081,7 +880,7 @@ function update() {
     }
   }
 
-  // ガーディアン＆ディフェンサー
+  // ガーディアン
   if (player.guardianCount > 0) {
     player.guardianAngle += evoState.guardian ? 0.09 : 0.045;
     const orbitRadius = evoState.guardian ? 80 : 66;
@@ -1097,14 +896,13 @@ function update() {
           damageEnemy(e, gDmg);
           const push = (evoState.guardian ? 12 : 6) * e.knockbackResist;
           const pushAngle = Math.atan2(e.y - player.y, e.x - player.x);
-          e.x += Math.cos(pushAngle) * push;
-          e.y += Math.sin(pushAngle) * push;
+          e.x += Math.cos(pushAngle) * push; e.y += Math.sin(pushAngle) * push;
         }
       }
     }
   }
 
-  // 近接斬撃判定
+  // 近接斬撃
   for (let i = slashes.length - 1; i >= 0; i--) {
     const sl = slashes[i];
     if (sl.life === sl.maxLife && !sl.isLightning) {
@@ -1118,8 +916,7 @@ function update() {
           if (sl.isFullCircle || diff < 1.15) {
             damageEnemy(e, sl.dmg);
             const kb = sl.knockback * e.knockbackResist;
-            e.x += Math.cos(angleToE) * kb;
-            e.y += Math.sin(angleToE) * kb;
+            e.x += Math.cos(angleToE) * kb; e.y += Math.sin(angleToE) * kb;
           }
         }
       }
@@ -1128,7 +925,7 @@ function update() {
     if (sl.life <= 0) slashes.splice(i, 1);
   }
 
-  // 弾の移動と当たり判定（混沌の剣の追尾含む）
+  // 弾更新
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     if (b.isHomingSword && enemies.length > 0 && frameCount % 8 === 0) {
@@ -1171,8 +968,7 @@ function update() {
     if (e.isBoss) {
       e.dashTimer++;
       const spd = ((e.dashTimer % 180 > 140) ? e.speed * 2.3 : e.speed) * slowFactor;
-      e.x += Math.cos(angle) * spd;
-      e.y += Math.sin(angle) * spd;
+      e.x += Math.cos(angle) * spd; e.y += Math.sin(angle) * spd;
 
       e.shootTimer++;
       if (e.shootTimer >= 110) {
@@ -1185,18 +981,14 @@ function update() {
       }
     } else if (e.kind === 'spitter') {
       const dist = Math.hypot(player.x - e.x, player.y - e.y);
-      if (dist > 220) {
-        e.x += Math.cos(angle) * e.speed * slowFactor;
-        e.y += Math.sin(angle) * e.speed * slowFactor;
-      }
+      if (dist > 220) { e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor; }
       e.shootTimer++;
       if (e.shootTimer >= 150 && dist < 380) {
         e.shootTimer = 0;
         enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 3.8, vy: Math.sin(angle) * 3.8, radius: 6, life: 120 });
       }
     } else {
-      e.x += Math.cos(angle) * e.speed * slowFactor;
-      e.y += Math.sin(angle) * e.speed * slowFactor;
+      e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor;
     }
 
     for (let j = i + 1; j < enemies.length; j++) {
@@ -1216,14 +1008,12 @@ function update() {
     const minDistP = player.radius + e.radius;
     if (distP < minDistP && distP > 0) {
       const overlap = minDistP - distP;
-      player.x += (dxP / distP) * overlap * 0.65;
-      player.y += (dyP / distP) * overlap * 0.65;
-      e.x -= (dxP / distP) * overlap * 0.35;
-      e.y -= (dyP / distP) * overlap * 0.35;
+      player.x += (dxP / distP) * overlap * 0.65; player.y += (dyP / distP) * overlap * 0.65;
+      e.x -= (dxP / distP) * overlap * 0.35; e.y -= (dyP / distP) * overlap * 0.35;
 
       const touchDmg = (e.isBoss ? 1.1 : (e.kind === 'charger' ? 0.75 : 0.45)) * player.armorMult;
       player.hp -= touchDmg;
-      if (player.hp <= 0) triggerGameOver();
+      if (player.hp <= 0) handlePlayerDeath();
     }
   }
 
@@ -1243,11 +1033,11 @@ function update() {
       player.hp -= dmg;
       addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
       enemyBullets.splice(i, 1);
-      if (player.hp <= 0) triggerGameOver();
+      if (player.hp <= 0) handlePlayerDeath();
     }
   }
 
-  // 敵の撃破処理
+  // 敵撃破
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
@@ -1300,8 +1090,9 @@ function update() {
         for (const g of gems) g.magnetized = true;
       } else if (it.type === 'meat') {
         playSE('gem');
-        player.hp = Math.min(player.maxHp, player.hp + 50);
-        addFloatingText(player.x, player.y - 30, '+50 HP', '#69f0ae');
+        const healAmt = Math.floor(50 * player.healMult);
+        player.hp = Math.min(player.maxHp, player.hp + healAmt);
+        addFloatingText(player.x, player.y - 30, `+${healAmt} HP`, '#69f0ae');
       }
       items.splice(i, 1);
     }
@@ -1343,21 +1134,37 @@ function update() {
   document.getElementById('time-text').innerText = `${min}:${sec} / 01:30`;
 }
 
+function handlePlayerDeath() {
+  if (player.hasRevive) {
+    player.hasRevive = false;
+    player.hp = player.maxHp;
+    screenFlash = 14;
+    playSE('levelup');
+    addFloatingText(player.x, player.y - 30, '✨ REVIVE!! ✨', '#ffd54f');
+    for (const e of enemies) {
+      if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 300) e.hp = 0;
+    }
+    return;
+  }
+  triggerGameOver();
+}
+
 function triggerStageClear() {
   isGameOver = true;
   playSE('levelup');
   const clearedStage = selectedStage;
-  const gemReward = 100 + clearedStage * 50;
+  const gemReward = gameMode === 'bossRush' ? 300 : (gameMode === 'hyper' ? 250 : (100 + clearedStage * 50));
   const coinReward = 150 + clearedStage * 100 + battleCoins;
   saveData.gems += gemReward;
   saveData.coins += coinReward;
-  if (clearedStage === saveData.maxStage) {
+  if (gameMode === 'normal' && clearedStage === saveData.maxStage) {
     saveData.maxStage++;
     selectedStage = saveData.maxStage;
   }
   saveGame();
 
-  document.getElementById('result-title').innerText = `STAGE ${clearedStage} CLEAR!`;
+  const title = gameMode === 'normal' ? `STAGE ${clearedStage} CLEAR!` : 'CHALLENGE CLEAR!';
+  document.getElementById('result-title').innerText = title;
   document.getElementById('result-title').style.color = '#ffd54f';
   document.getElementById('result-detail').innerHTML = `撃破数: ${killCount}体<br>報酬: <span style="color:#84ffff;">💎+${gemReward}</span> / <span style="color:#ffe57f;">🪙+${coinReward}</span>`;
   document.getElementById('result-modal').style.display = 'flex';
@@ -1377,271 +1184,11 @@ function triggerGameOver() {
   document.getElementById('result-modal').style.display = 'flex';
 }
 
-// 7. 描画処理（可愛いポップ絵柄をそのままキープ）
-function drawPlayer(x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 16, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-  const bob = Math.abs(Math.sin(player.walkCycle)) * 3;
-  ctx.translate(0, -bob);
-
-  ctx.fillStyle = '#1e88e5'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(-11, -4, 22, 18, 6); ctx.fill(); ctx.stroke();
-
-  ctx.fillStyle = '#ffcc80';
-  ctx.beginPath(); ctx.arc(0, -10, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-  ctx.fillStyle = (['lightchaser', 'voidpower', 'chaos'].includes(player.weaponId) || evoState.mainWeapon) ? '#ff1744' : '#e53935';
-  ctx.beginPath(); ctx.arc(0, -12, 11.5, Math.PI, 0); ctx.fill(); ctx.stroke();
-  ctx.fillRect(-12, -13, 24, 4);
-
-  ctx.fillStyle = '#000';
-  ctx.beginPath(); ctx.arc(player.facing * 4, -9, 2, 0, Math.PI * 2); ctx.fill();
-
-  if (['lightchaser', 'chaos', 'katana'].includes(player.weaponId)) {
-    ctx.strokeStyle = player.weaponId === 'chaos' ? '#e040fb' : (evoState.mainWeapon ? '#ffd54f' : '#ff1744');
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 26, -14); ctx.stroke();
-  } else if (player.weaponId === 'bat') {
-    ctx.strokeStyle = evoState.mainWeapon ? '#ff1744' : '#d7ccc8'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 24, -10); ctx.stroke();
-  } else {
-    ctx.fillStyle = player.weaponId === 'voidpower' ? '#7c4dff' : '#455a64';
-    ctx.fillRect(player.facing === 1 ? 4 : -22, 0, 18, 6);
-  }
-  ctx.restore();
-
-  ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
-  if (evoState.destroyer) ctx.fillText('🤖', x, y - 34);
-  else {
-    if (player.droneALv > 0) ctx.fillText('🛸', x - 24, y - 28);
-    if (player.droneBLv > 0) ctx.fillText('🛰️', x + 24, y - 28);
-  }
-
-  const hpW = 44;
-  ctx.fillStyle = '#000'; ctx.fillRect(x - hpW/2, y + 22, hpW, 6);
-  ctx.fillStyle = '#00e676'; ctx.fillRect(x - hpW/2 + 1, y + 23, (hpW - 2) * Math.max(0, player.hp / player.maxHp), 4);
-}
-
-function drawEnemy(e) {
-  ctx.save();
-  ctx.translate(e.x, e.y);
-  const scale = e.radius / 15;
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 13, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-  let bodyColor = '#558b2f';
-  let headColor = '#9ccc65';
-  if (e.kind === 'charger') { bodyColor = '#b71c1c'; headColor = '#ef5350'; }
-  else if (e.kind === 'spitter') { bodyColor = '#00695c'; headColor = '#4db6ac'; }
-  else if (e.isBoss) { bodyColor = '#4a148c'; headColor = '#ce93d8'; }
-
-  ctx.fillStyle = e.hitFlash > 0 ? '#fff' : bodyColor;
-  ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(-10, -4, 20, 16, 5); ctx.fill(); ctx.stroke();
-
-  const dir = player.x >= e.x ? 1 : -1;
-  ctx.fillStyle = e.hitFlash > 0 ? '#fff' : headColor;
-  ctx.fillRect(dir * 6, -2, dir * 10, 5);
-  ctx.beginPath(); ctx.arc(0, -10, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-  if (e.isBoss) {
-    ctx.fillStyle = '#ffd54f';
-    ctx.beginPath(); ctx.moveTo(-8, -17); ctx.lineTo(-14, -27); ctx.lineTo(-2, -19); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(8, -17); ctx.lineTo(14, -27); ctx.lineTo(2, -19); ctx.fill();
-  }
-
-  ctx.fillStyle = '#ff1744';
-  ctx.beginPath(); ctx.arc(dir * 4, -10, 2.2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-function drawCrate(c) {
-  ctx.save();
-  ctx.translate(c.x, c.y);
-  ctx.fillStyle = c.hitFlash > 0 ? '#fff' : '#8d6e63';
-  ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2.5;
-  ctx.fillRect(-15, -15, 30, 30);
-  ctx.strokeRect(-15, -15, 30, 30);
-  ctx.beginPath(); ctx.moveTo(-15, -15); ctx.lineTo(15, 15); ctx.stroke();
-  ctx.restore();
-}
-
-function drawFieldItem(it) {
-  ctx.save();
-  ctx.translate(it.x, it.y + Math.sin(frameCount * 0.1) * 3);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
-
-  ctx.font = '22px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const iconMap = { bomb: '💣', magnet: '🧲', meat: '🍖', chest: '🎁', coin: '🪙' };
-  ctx.fillText(iconMap[it.type] || '✨', 0, 0);
-  ctx.restore();
-}
-
-function draw() {
-  if (gameState !== 'playing') return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const camX = canvas.width / 2 - player.x;
-  const camY = canvas.height / 2 - player.y;
-
-  ctx.save();
-  ctx.translate(camX, camY);
-
-  const stageBgColors = ['#1e281d', '#2b2118', '#1c222d', '#2a1824'];
-  document.getElementById('game-container').style.background = stageBgColors[(selectedStage - 1) % stageBgColors.length];
-
-  const gridSize = 80;
-  const startX = Math.floor((player.x - canvas.width / 2) / gridSize) * gridSize;
-  const startY = Math.floor((player.y - canvas.height / 2) / gridSize) * gridSize;
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = 2;
-  for (let x = startX; x < player.x + canvas.width / 2 + gridSize; x += gridSize) {
-    ctx.beginPath(); ctx.moveTo(x, player.y - canvas.height / 2); ctx.lineTo(x, player.y + canvas.height / 2); ctx.stroke();
-  }
-  for (let y = startY; y < player.y + canvas.height / 2 + gridSize; y += gridSize) {
-    ctx.beginPath(); ctx.moveTo(player.x - canvas.width / 2, y); ctx.lineTo(player.x + canvas.width / 2, y); ctx.stroke();
-  }
-
-  if (player.forceLv > 0) {
-    const fRadius = evoState.forceField ? 125 : (65 + player.forceLv * 10);
-    ctx.fillStyle = evoState.forceField ? 'rgba(170, 0, 255, 0.18)' : 'rgba(0, 230, 118, 0.16)';
-    ctx.beginPath(); ctx.arc(player.x, player.y, fRadius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = evoState.forceField ? '#e040fb' : '#00e676'; ctx.lineWidth = 2; ctx.stroke();
-  }
-
-  for (const fz of fireZones) {
-    ctx.fillStyle = fz.isEvo ? 'rgba(0, 229, 255, 0.28)' : 'rgba(255, 87, 34, 0.28)';
-    ctx.beginPath(); ctx.arc(fz.x, fz.y, fz.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = fz.isEvo ? '#00e5ff' : '#ff6f00'; ctx.lineWidth = 2; ctx.stroke();
-  }
-
-  for (const bh of blackHoles) {
-    ctx.fillStyle = bh.isEvo ? 'rgba(49, 27, 146, 0.7)' : 'rgba(18, 18, 28, 0.75)';
-    ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = bh.isEvo ? '#ff1744' : '#b388ff'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.radius * 0.35, 0, Math.PI * 2); ctx.fill();
-  }
-
-  for (const g of gems) {
-    ctx.fillStyle = g.isBig ? '#ffea00' : '#00e676';
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
-    const s = g.isBig ? 8 : 6;
-    ctx.beginPath();
-    ctx.moveTo(g.x, g.y - s); ctx.lineTo(g.x + s*0.8, g.y);
-    ctx.lineTo(g.x, g.y + s); ctx.lineTo(g.x - s*0.8, g.y);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-
-  for (const c of crates) drawCrate(c);
-  for (const it of items) drawFieldItem(it);
-
-  enemies.sort((a, b) => a.y - b.y);
-  for (const e of enemies) drawEnemy(e);
-
-  drawPlayer(player.x, player.y);
-
-  if (player.guardianCount > 0) {
-    const orbitRadius = evoState.guardian ? 80 : 66;
-    for (let g = 0; g < player.guardianCount; g++) {
-      const a = player.guardianAngle + (Math.PI * 2 / player.guardianCount) * g;
-      const gx = player.x + Math.cos(a) * orbitRadius;
-      const gy = player.y + Math.sin(a) * orbitRadius;
-      ctx.fillStyle = evoState.guardian ? '#ff1744' : '#00e5ff';
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(gx, gy, evoState.guardian ? 15 : 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-  }
-
-  for (const d of drills) {
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.rotate(Math.atan2(d.vy, d.vx));
-    ctx.fillStyle = d.isEvo ? '#ff1744' : '#b0bec5';
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -7); ctx.lineTo(-10, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
-  for (const sb of soccerBalls) {
-    ctx.fillStyle = sb.isEvo ? '#aa00ff' : '#ffffff';
-    ctx.strokeStyle = sb.isEvo ? '#ea80fc' : '#000000'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-
-  for (const sl of slashes) {
-    if (sl.isLightning) {
-      ctx.strokeStyle = evoState.lightning ? '#00e5ff' : '#ffea00'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(sl.x - 10, sl.y - 180); ctx.lineTo(sl.x + 8, sl.y - 90); ctx.lineTo(sl.x, sl.y); ctx.stroke();
-    } else {
-      ctx.save();
-      ctx.translate(sl.x, sl.y);
-      ctx.rotate(sl.angle);
-      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.35)' : 'rgba(255, 255, 255, 0.45)';
-      ctx.beginPath();
-      if (sl.isFullCircle) ctx.arc(0, 0, sl.radius, 0, Math.PI * 2);
-      else { ctx.moveTo(0, 0); ctx.arc(0, 0, sl.radius, -1.0, 1.0); ctx.closePath(); }
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  for (const b of bullets) {
-    if (b.isWave) {
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(b.angle);
-      ctx.strokeStyle = b.color; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.arc(-8, 0, b.radius, -1.1, 1.1); ctx.stroke();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(-6, 0, b.radius - 2, -0.9, 0.9); ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.fillStyle = b.color; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-  }
-
-  for (const eb of enemyBullets) {
-    ctx.fillStyle = '#e040fb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-
-  ctx.font = 'bold 15px sans-serif';
-  ctx.textAlign = 'center';
-  for (const ft of floatingTexts) {
-    ctx.fillStyle = '#000'; ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
-    ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
-  }
-
-  ctx.restore();
-
-  if (screenFlash > 0) {
-    ctx.fillStyle = `rgba(255, 255, 255, ${screenFlash * 0.08})`;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  if (touchStart && touchCurrent) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(touchStart.x, touchStart.y, 40, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath(); ctx.arc(touchCurrent.x, touchCurrent.y, 15, 0, Math.PI * 2); ctx.fill();
-  }
-}
-
 function loop() {
   update();
   draw();
   requestAnimationFrame(loop);
 }
 
-updateHomeUI();
+updateLobbyUI();
 loop();
