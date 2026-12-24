@@ -13,7 +13,6 @@
 
   <!-- 本家風ロビー画面 -->
   <div id="lobby-screen">
-    <!-- 上部ステータスバー -->
     <div class="top-bar">
       <div class="currency-group">
         <div class="gem-box">💎 <span id="ui-gems">500</span></div>
@@ -22,7 +21,7 @@
       <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
     </div>
 
-    <!-- タブ1：ショップ（ガチャ） -->
+    <!-- タブ1：ショップ -->
     <div id="tab-shop" class="lobby-tab" style="display:none;">
       <div class="tab-header">🛒 サプライショップ</div>
       <div class="shop-card">
@@ -54,8 +53,7 @@
             <div class="gear-slot" id="slot-gloves" onclick="selectGearSlot('gloves')">🧤</div>
           </div>
           <div class="char-preview-box">
-            <div id="preview-char-icon" style="font-size:54px;">🧑</div>
-            <div id="preview-pet-icon" style="font-size:28px; margin-top:-8px;">🐕</div>
+            <canvas id="equipCharCanvas" width="120" height="110" style="margin:0 auto; display:block;"></canvas>
             <div class="total-stats-pill" id="total-power-text">ATK: 100 / HP: 120</div>
           </div>
           <div class="gear-col">
@@ -102,9 +100,10 @@
           </div>
           <button class="nav-arrow" onclick="changeStage(1)">▶</button>
         </div>
+        <!-- ロビー待機キャラ表示キャンバス -->
+        <canvas id="lobbyCharCanvas" width="160" height="115" style="margin:6px auto 0; display:block;"></canvas>
       </div>
 
-      <!-- パトロール放置報酬ボックス -->
       <div class="patrol-box">
         <div>
           <div style="font-size:13px; font-weight:900; color:#69f0ae;">🚓 パトロール放置報酬</div>
@@ -139,7 +138,7 @@
       </div>
     </div>
 
-    <!-- タブ5：チャレンジ（特別行動） -->
+    <!-- タブ5：チャレンジ -->
     <div id="tab-challenge" class="lobby-tab" style="display:none;">
       <div class="tab-header">🔥 特別行動・チャレンジ</div>
       <div class="challenge-card">
