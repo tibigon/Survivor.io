@@ -261,3 +261,37 @@ canvas { display: block; width: 100%; height: 100%; }
 .btn-home { padding: 14px 32px; font-size: 18px; background: linear-gradient(180deg, #29b6f6, #0277bd); box-shadow: 0 5px 0 #01579b; margin-top: 16px; }
 #result-title { font-size: 32px; margin-bottom: 10px; text-shadow: 2px 2px 0 #000; }
 #result-detail { font-size: 16px; font-weight: bold; text-align: center; line-height: 1.6; }
+/* 武器専用・必殺技ボタン */
+#ult-btn {
+  pointer-events: auto;
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: rgba(20, 28, 40, 0.85);
+  border: 3px solid #546e7a;
+  color: #cfd8dc;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+  cursor: pointer;
+  z-index: 20;
+  transition: transform 0.1s;
+}
+#ult-btn.ready {
+  background: radial-gradient(circle, #ffca28 0%, #ff6f00 65%, #d50000 100%);
+  border-color: #fff;
+  color: #fff;
+  box-shadow: 0 0 22px rgba(255, 202, 40, 0.95);
+  animation: pulse 0.7s infinite;
+}
+#ult-btn.ready:active {
+  transform: scale(0.92);
+}
+#ult-icon { font-size: 28px; line-height: 1; }
+#ult-label { font-size: 10px; margin-top: 3px; text-shadow: 1px 1px 0 #000; }
