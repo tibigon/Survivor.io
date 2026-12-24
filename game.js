@@ -90,33 +90,74 @@ function startBGM() {
   }, 220);
 }
 
-// 2. セーブデータ＆武器・ガチャ設定
+// 2. セーブデータ・武器・タレント強化・ガチャ
 const WEAPONS = {
-  kunai: { id: 'kunai', name: 'クナイ', rarity: 'B', icon: '🗡️', desc: '近くの敵を自動追尾して高速連射する基本武器', cooldown: 32, dmg: 18 },
-  shotgun: { id: 'shotgun', name: 'ショットガン', rarity: 'A', icon: '🔫', desc: '扇状に5発の散弾を放ち、至近距離の敵を粉砕', cooldown: 58, dmg: 15 },
-  bat: { id: 'bat', name: '野球バット', rarity: 'A', icon: '🏏', desc: '前方の広範囲をなぎ払い、敵を大きく吹き飛ばす', cooldown: 48, dmg: 32 },
-  lightchaser: { id: 'lightchaser', name: 'ライトチェイサー', rarity: 'S', icon: '⚔️', desc: '【最強S級】敵を貫通する巨大な破壊の剣気を連続放出！', cooldown: 36, dmg: 45 }
+  kunai: {
+    id: 'kunai', name: 'クナイ', rarity: 'B', icon: '🗡️',
+    evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll',
+    desc: '自動追尾連射（★5＋経験値書で幽霊手裏剣にイボルブ）', cooldown: 32, dmg: 18
+  },
+  shotgun: {
+    id: 'shotgun', name: 'ショットガン', rarity: 'A', icon: '🔫',
+    evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might',
+    desc: '扇状散弾（★5＋強力弾頭でガトリングにイボルブ）', cooldown: 56, dmg: 15
+  },
+  bat: {
+    id: 'bat', name: '野球バット', rarity: 'A', icon: '🏏',
+    evoName: 'ルシール', evoIcon: '🩸', evoPair: 'heart',
+    desc: '広範囲なぎ払い（★5＋フィットネスで全方位ルシールにイボルブ）', cooldown: 46, dmg: 32
+  },
+  lightchaser: {
+    id: 'lightchaser', name: 'ライトチェイサー', rarity: 'S', icon: '⚔️',
+    evoName: 'エターナルライト', evoIcon: '🌟', evoPair: 'rapid',
+    desc: '【最強S級】貫通剣気波（★5＋エネルギー弾倉で全方位剣陣にイボルブ）', cooldown: 36, dmg: 45
+  }
 };
 
-let saveData = JSON.parse(localStorage.getItem('miniSurvivorSave')) || {
+let saveData = JSON.parse(localStorage.getItem('miniSurvivorEvolveSave')) || {
   gems: 300,
+  coins: 0,
   maxStage: 1,
   unlockedWeapons: ['kunai'],
-  equippedWeapon: 'kunai'
+  equippedWeapon: 'kunai',
+  talents: { atk: 1, hp: 1, spd: 1 }
 };
+if (!saveData.talents) saveData.talents = { atk: 1, hp: 1, spd: 1 };
+if (saveData.coins === undefined) saveData.coins = 0;
+
 let selectedStage = saveData.maxStage;
 
 function saveGame() {
-  localStorage.setItem('miniSurvivorSave', JSON.stringify(saveData));
+  localStorage.setItem('miniSurvivorEvolveSave', JSON.stringify(saveData));
   updateHomeUI();
+}
+
+function getTalentCost(type) {
+  return saveData.talents[type] * 100;
+}
+
+function upgradeTalent(type) {
+  const cost = getTalentCost(type);
+  if (saveData.coins < cost) return;
+  saveData.coins -= cost;
+  saveData.talents[type]++;
+  playSE('levelup');
+  saveGame();
 }
 
 function updateHomeUI() {
   document.getElementById('home-gems').innerText = saveData.gems;
+  document.getElementById('home-coins').innerText = saveData.coins;
   document.getElementById('gacha-gems').innerText = saveData.gems;
   document.getElementById('max-stage-text').innerText = saveData.maxStage;
   document.getElementById('selected-stage-text').innerText = selectedStage;
-  document.getElementById('stage-reward-text').innerText = `クリア報酬: 💎 ${100 + selectedStage * 50}`;
+  document.getElementById('stage-reward-text').innerText = `報酬: 💎${100 + selectedStage * 50} / 🪙${150 + selectedStage * 100}`;
+
+  // タレント表示更新
+  ['atk', 'hp', 'spd'].forEach(t => {
+    document.getElementById(`t-${t}-lv`).innerText = saveData.talents[t];
+    document.getElementById(`t-${t}-cost`).innerText = `🪙 ${getTalentCost(t)}`;
+  });
 
   const w = WEAPONS[saveData.equippedWeapon];
   const panel = document.getElementById('home-equip-panel');
@@ -168,13 +209,8 @@ function pullGacha() {
 
   const rand = Math.random();
   let pulledId = 'kunai';
-  if (rand < 0.05) {
-    pulledId = 'lightchaser';
-  } else if (rand < 0.35) {
-    pulledId = Math.random() < 0.5 ? 'shotgun' : 'bat';
-  } else {
-    pulledId = 'kunai';
-  }
+  if (rand < 0.05) pulledId = 'lightchaser';
+  else if (rand < 0.35) pulledId = Math.random() < 0.5 ? 'shotgun' : 'bat';
 
   const wp = WEAPONS[pulledId];
   const isNew = !saveData.unlockedWeapons.includes(pulledId);
@@ -198,6 +234,7 @@ let isGameOver = false;
 let frameCount = 0;
 let playFrames = 0;
 let killCount = 0;
+let battleCoins = 0;
 let screenFlash = 0;
 let midBossSpawned = false;
 let finalBossSpawned = false;
@@ -207,10 +244,14 @@ let enemies = [];
 let enemyBullets = [];
 let bullets = [];
 let slashes = [];
+let fireZones = [];
+let drills = [];
 let gems = [];
 let items = [];
+let crates = [];
 let floatingTexts = [];
 let skillState = {};
+let evoState = {};
 
 const keys = {};
 window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
@@ -238,30 +279,47 @@ function startGame() {
   frameCount = 0;
   playFrames = 0;
   killCount = 0;
+  battleCoins = 0;
   midBossSpawned = false;
   finalBossSpawned = false;
 
   const wp = WEAPONS[saveData.equippedWeapon];
+  const atkBonus = 1 + (saveData.talents.atk - 1) * 0.12;
+  const hpBonus = (saveData.talents.hp - 1) * 25;
+  const spdBonus = 1 + (saveData.talents.spd - 1) * 0.05;
+
   player = {
-    x: 0, y: 0, radius: 18, speed: 3.3,
-    hp: 120, maxHp: 120,
-    lv: 1, xp: 0, nextXp: 10,
+    x: 0, y: 0, radius: 18,
+    speed: 3.3 * spdBonus,
+    hp: 120 + hpBonus, maxHp: 120 + hpBonus,
+    lv: 1, xp: 0, nextXp: 10, xpMult: 1.0,
     facing: 1, aimAngle: 0, walkCycle: 0,
     weaponId: wp.id,
     baseDamage: wp.dmg,
-    damageMult: 1.0,
+    damageMult: atkBonus,
     attackCooldown: wp.cooldown,
     attackTimer: 0,
     extraProjectiles: 0,
     magnetRange: 85,
-    guardianCount: 0, guardianAngle: 0, guardianEvo: false,
-    lightningLv: 0, lightningTimer: 0, lightningEvo: false
+    guardianCount: 0, guardianAngle: 0,
+    lightningLv: 0, lightningTimer: 0,
+    molotovLv: 0, molotovTimer: 0,
+    drillLv: 0, drillTimer: 0
   };
 
-  enemies = []; enemyBullets = []; bullets = []; slashes = []; gems = []; items = []; floatingTexts = [];
+  enemies = []; enemyBullets = []; bullets = []; slashes = []; fireZones = []; drills = [];
+  gems = []; items = []; crates = []; floatingTexts = [];
+
   skillState = {
-    mainWeapon: 1, guardian: 0, lightning: 0, rapid: 0, boots: 0, magnet: 0, might: 0, heart: 0
+    mainWeapon: 1, guardian: 0, lightning: 0, molotov: 0, drill: 0,
+    rapid: 0, might: 0, heart: 0, xpScroll: 0, oilBond: 0, ammoThruster: 0, magnet: 0
   };
+  evoState = {
+    mainWeapon: false, guardian: false, lightning: false, molotov: false, drill: false
+  };
+
+  // 初期木箱をいくつか配置
+  for (let i = 0; i < 6; i++) spawnCrate();
 
   document.getElementById('home-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
@@ -273,32 +331,90 @@ function returnHome() {
   gameState = 'home';
   if (bgmInterval) clearInterval(bgmInterval);
   document.getElementById('result-modal').style.display = 'none';
+  document.getElementById('pause-modal').style.display = 'none';
   document.getElementById('hud').style.display = 'none';
   document.getElementById('home-screen').style.display = 'flex';
   updateHomeUI();
 }
 
-// 4. スキル＆進化武器システム
-const SKILL_POOL = [
-  { id: 'mainWeapon', type: 'weapon', title: 'メイン武器強化', maxLv: 5, icon: '⚔️', desc: '装備武器の威力と攻撃数がアップ！',
-    apply: () => { player.damageMult += 0.25; if (skillState.mainWeapon % 2 === 0) player.extraProjectiles += 1; } },
-  { id: 'guardian', type: 'weapon', title: 'ガーディアン', maxLv: 5, icon: '🥏', desc: '周囲を回転して敵を弾く円盤を追加（★5＋弾倉で進化）',
-    apply: () => { player.guardianCount += 1; } },
-  { id: 'lightning', type: 'weapon', title: '落雷発生器', maxLv: 5, icon: '⚡', desc: 'ランダムな敵に雷を落とす（★5＋磁石で進化）',
-    apply: () => { player.lightningLv += 1; } },
-  { id: 'rapid', type: 'buff', title: 'エネルギー弾倉', maxLv: 5, icon: '🔋', desc: '全武器の攻撃クールダウンが 12% 短縮',
-    apply: () => { player.attackCooldown = Math.max(10, Math.floor(player.attackCooldown * 0.88)); } },
-  { id: 'might', type: 'buff', title: '強力弾頭', maxLv: 5, icon: '💥', desc: 'すべての攻撃ダメージが +20% アップ',
-    apply: () => { player.damageMult += 0.2; } },
-  { id: 'boots', type: 'buff', title: 'スニーカー', maxLv: 5, icon: '👟', desc: '移動スピードが 12% アップ',
-    apply: () => { player.speed *= 1.12; } },
-  { id: 'magnet', type: 'buff', title: '強力磁石', maxLv: 5, icon: '🧲', desc: '経験値ジェムの回収範囲が広がる',
-    apply: () => { player.magnetRange += 65; } },
-  { id: 'heart', type: 'buff', title: 'フィットネス', maxLv: 5, icon: '❤️', desc: '最大HP+30 ＆ HPを50回復',
-    apply: () => { player.maxHp += 30; player.hp = Math.min(player.maxHp, player.hp + 50); } }
-];
+function quitToHome() {
+  saveData.coins += battleCoins;
+  saveGame();
+  returnHome();
+}
 
-function openSkillModal(titleText = 'スキル選択！') {
+// 4. スキル＆本家式イボルブ（EVO）定義
+const SKILL_DEFS = {
+  mainWeapon: { id: 'mainWeapon', cat: 'weapon', title: 'メイン武器強化', maxLv: 5, icon: '⚔️', pairIcon: () => WEAPONS[player.weaponId].evoPair, desc: '装備武器の威力と発射数がアップ！',
+    apply: () => { player.damageMult += 0.25; if (skillState.mainWeapon % 2 === 0) player.extraProjectiles += 1; } },
+  guardian: { id: 'guardian', cat: 'weapon', title: 'ガーディアン', maxLv: 5, icon: '🥏', pairIcon: '🔋', desc: '周囲を回転する円盤（★5＋弾倉でディフェンサー進化）',
+    apply: () => { player.guardianCount += 1; } },
+  lightning: { id: 'lightning', cat: 'weapon', title: '落雷発生器', maxLv: 5, icon: '⚡', pairIcon: '🧲', desc: '敵に雷を落とす（★5＋磁石でサンダーバッテリー進化）',
+    apply: () => { player.lightningLv += 1; } },
+  molotov: { id: 'molotov', cat: 'weapon', title: '火炎瓶', maxLv: 5, icon: '🍾', pairIcon: '🛢️', desc: '地面に炎エリアを生成（★5＋石油債券でインフェルノ進化）',
+    apply: () => { player.molotovLv += 1; } },
+  drill: { id: 'drill', cat: 'weapon', title: 'ドリルショット', maxLv: 5, icon: '🔩', pairIcon: '🚀', desc: '画面を飛び回り敵を貫通（★5＋弾薬推進器でホイッスル進化）',
+    apply: () => { player.drillLv += 1; spawnDrill(); } },
+
+  // 補助スキル（パッシブ）
+  rapid: { id: 'rapid', cat: 'passive', title: 'エネルギー弾倉', maxLv: 5, icon: '🔋', desc: '攻撃クールダウンが 12% 短縮',
+    apply: () => { player.attackCooldown = Math.max(9, Math.floor(player.attackCooldown * 0.88)); } },
+  might: { id: 'might', cat: 'passive', title: '強力弾頭', maxLv: 5, icon: '💥', desc: '全攻撃ダメージが +20% アップ',
+    apply: () => { player.damageMult += 0.2; } },
+  heart: { id: 'heart', cat: 'passive', title: 'フィットネス', maxLv: 5, icon: '❤️', desc: '最大HP+35 ＆ HPを50回復',
+    apply: () => { player.maxHp += 35; player.hp = Math.min(player.maxHp, player.hp + 50); } },
+  xpScroll: { id: 'xpScroll', cat: 'passive', title: '経験値の書', maxLv: 5, icon: '📘', desc: '獲得経験値が +20% アップ',
+    apply: () => { player.xpMult += 0.2; } },
+  oilBond: { id: 'oilBond', cat: 'passive', title: '石油債券', maxLv: 5, icon: '🛢️', desc: '獲得コインが +30% アップ',
+    apply: () => {} },
+  ammoThruster: { id: 'ammoThruster', cat: 'passive', title: '弾薬推進器', maxLv: 5, icon: '🚀', desc: '弾速・ドリル速度と移動速度が +10% アップ',
+    apply: () => { player.speed *= 1.1; } },
+  magnet: { id: 'magnet', cat: 'passive', title: '強力磁石', maxLv: 5, icon: '🧲', desc: 'アイテム・ジェム回収範囲が大幅拡大',
+    apply: () => { player.magnetRange += 70; } }
+};
+
+function getAvailableEvolutions() {
+  const evos = [];
+  const wp = WEAPONS[player.weaponId];
+  if (skillState.mainWeapon >= 5 && skillState[wp.evoPair] >= 1 && !evoState.mainWeapon) {
+    evos.push({
+      id: 'evo_main', cat: 'evo', title: `【EVO】${wp.evoName}`, icon: wp.evoIcon,
+      desc: `${wp.name}が赤星覚醒！圧倒的連射と広範囲攻撃に進化！`,
+      apply: () => { evoState.mainWeapon = true; player.attackCooldown = Math.max(7, Math.floor(player.attackCooldown * 0.55)); player.damageMult += 0.4; }
+    });
+  }
+  if (skillState.guardian >= 5 && skillState.rapid >= 1 && !evoState.guardian) {
+    evos.push({
+      id: 'evo_guardian', cat: 'evo', title: '【EVO】ディフェンサー', icon: '🔥',
+      desc: '赤く燃える超高速回転バリアが常時展開し敵を焼き払う！',
+      apply: () => { evoState.guardian = true; player.guardianCount = 6; }
+    });
+  }
+  if (skillState.lightning >= 5 && skillState.magnet >= 1 && !evoState.lightning) {
+    evos.push({
+      id: 'evo_lightning', cat: 'evo', title: '【EVO】サンダーバッテリー', icon: '🌩️',
+      desc: '超威力の雷が連続で降り注ぎ敵を粉砕！',
+      apply: () => { evoState.lightning = true; }
+    });
+  }
+  if (skillState.molotov >= 5 && skillState.oilBond >= 1 && !evoState.molotov) {
+    evos.push({
+      id: 'evo_molotov', cat: 'evo', title: '【EVO】インフェルノボム', icon: '🔵',
+      desc: '青い超高温の業火が広範囲に広がり続ける！',
+      apply: () => { evoState.molotov = true; }
+    });
+  }
+  if (skillState.drill >= 5 && skillState.ammoThruster >= 1 && !evoState.drill) {
+    evos.push({
+      id: 'evo_drill', cat: 'evo', title: '【EVO】ホイッスルショット', icon: '☄️',
+      desc: '巨大な赤い追尾ドリルが敵を次々と貫き続ける！',
+      apply: () => { evoState.drill = true; drills.forEach(d => d.isEvo = true); }
+    });
+  }
+  return evos;
+}
+
+function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
   isPaused = true;
   playSE('levelup');
   document.getElementById('modal-banner-text').innerText = titleText;
@@ -306,46 +422,48 @@ function openSkillModal(titleText = 'スキル選択！') {
   const container = document.getElementById('skill-choices');
   container.innerHTML = '';
 
-  let choices = [];
-  if (skillState.guardian >= 5 && skillState.rapid >= 1 && !player.guardianEvo) {
-    choices.push({
-      id: 'evo_guardian', type: 'evo', title: '【進化】ディフェンサー', icon: '🔥',
-      desc: '赤く燃える超高速回転バリアが常時展開し敵を焼き払う！',
-      apply: () => { player.guardianEvo = true; player.guardianCount = 6; }
-    });
-  }
-  if (skillState.lightning >= 5 && skillState.magnet >= 1 && !player.lightningEvo) {
-    choices.push({
-      id: 'evo_lightning', type: 'evo', title: '【進化】サンダーバッテリー', icon: '🌩️',
-      desc: '超威力の雷が連続で降り注ぎ、周囲の敵も感電させる！',
-      apply: () => { player.lightningEvo = true; }
-    });
-  }
+  let choices = getAvailableEvolutions();
 
-  const available = SKILL_POOL.filter(s => skillState[s.id] < s.maxLv);
+  const ownedWeapons = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'weapon' && skillState[k] > 0).length;
+  const ownedPassives = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'passive' && skillState[k] > 0).length;
+
+  const available = Object.values(SKILL_DEFS).filter(s => {
+    if (skillState[s.id] >= s.maxLv) return false;
+    if (skillState[s.id] === 0 && s.cat === 'weapon' && ownedWeapons >= 6) return false;
+    if (skillState[s.id] === 0 && s.cat === 'passive' && ownedPassives >= 6) return false;
+    return true;
+  });
+
   const shuffled = [...available].sort(() => 0.5 - Math.random());
   while (choices.length < 3 && shuffled.length > 0) choices.push(shuffled.shift());
 
   if (choices.length === 0) {
-    choices.push({ id: 'heal', type: 'buff', title: 'お肉大盛り', icon: '🍖', desc: 'HPを全回復する', apply: () => player.hp = player.maxHp });
+    choices.push({ id: 'heal', cat: 'passive', title: 'お肉大盛り', icon: '🍖', desc: 'HPを全回復する', apply: () => player.hp = player.maxHp });
   }
 
   choices.forEach(sk => {
-    const isEvo = sk.type === 'evo';
-    const isWeapon = sk.type === 'weapon';
+    const isEvo = sk.cat === 'evo';
+    const isWeapon = sk.cat === 'weapon';
     const nextLv = isEvo ? 6 : (skillState[sk.id] || 0) + 1;
-    const stars = isEvo ? '★MAX進化★' : ('★'.repeat(nextLv) + '☆'.repeat(sk.maxLv - nextLv));
+    const stars = isEvo ? '★EVO覚醒★' : ('★'.repeat(nextLv) + '☆'.repeat(sk.maxLv - nextLv));
+
+    let pairHtml = '';
+    if (isWeapon) {
+      const pKey = typeof sk.pairIcon === 'function' ? sk.pairIcon() : null;
+      const pIcon = pKey ? SKILL_DEFS[pKey].icon : sk.pairIcon;
+      pairHtml = `<div class="evo-pair-badge">${pIcon}</div>`;
+    }
 
     const card = document.createElement('button');
     card.className = `skill-card ${isEvo ? 'evo' : (isWeapon ? 'weapon' : '')}`;
     card.innerHTML = `
-      <div class="skill-icon-box">${sk.icon}</div>
+      <div class="skill-icon-box">${sk.icon}${pairHtml}</div>
       <div class="skill-info">
         <div class="skill-header">
           <span class="skill-title">${sk.title}</span>
-          <span class="skill-stars">${stars}</span>
+          <span class="skill-stars ${isEvo ? 'red-star' : ''}">${stars}</span>
         </div>
-        <span class="skill-tag">${isEvo ? '超進化武器' : (isWeapon ? '武器スキル' : '補助スキル')}</span>
+        <span class="skill-tag">${isEvo ? '赤星イボルブ' : (isWeapon ? '武器スキル' : '補助スキル')}</span>
         <div class="skill-desc">${sk.desc}</div>
       </div>
     `;
@@ -360,7 +478,104 @@ function openSkillModal(titleText = 'スキル選択！') {
   modal.style.display = 'flex';
 }
 
-// 5. 敵＆ボスのスポーン
+// 宝箱ルーレット演出
+let rouletteResultSkill = null;
+function startChestRoulette() {
+  isPaused = true;
+  const modal = document.getElementById('roulette-modal');
+  const iconEl = document.getElementById('roulette-icon');
+  const nameEl = document.getElementById('roulette-name');
+  const descEl = document.getElementById('roulette-desc');
+  const okBtn = document.getElementById('roulette-ok-btn');
+
+  okBtn.style.display = 'none';
+  descEl.innerText = 'スキル抽選中...';
+  modal.style.display = 'flex';
+
+  let candidates = getAvailableEvolutions();
+  if (candidates.length === 0) {
+    candidates = Object.values(SKILL_DEFS).filter(s => skillState[s.id] > 0 && skillState[s.id] < s.maxLv);
+  }
+  if (candidates.length === 0) {
+    candidates = [{ id: 'gold', cat: 'passive', title: '金塊ボーナス', icon: '💰', desc: 'コイン +200 ＆ HP全回復！', apply: () => { battleCoins += 200; player.hp = player.maxHp; } }];
+  }
+
+  rouletteResultSkill = candidates[Math.floor(Math.random() * candidates.length)];
+  const spinIcons = ['⚔️', '🥏', '⚡', '🍾', '🔩', '🔥', '🌩️', '💎'];
+  let ticks = 0;
+
+  const timer = setInterval(() => {
+    playSE('hit');
+    iconEl.innerText = spinIcons[ticks % spinIcons.length];
+    nameEl.innerText = 'ルーレット回転中...';
+    ticks++;
+    if (ticks > 18) {
+      clearInterval(timer);
+      playSE('levelup');
+      iconEl.innerText = rouletteResultSkill.icon;
+      nameEl.innerText = rouletteResultSkill.title;
+      descEl.innerText = rouletteResultSkill.desc;
+      if (rouletteResultSkill.cat !== 'evo' && skillState[rouletteResultSkill.id] !== undefined) {
+        skillState[rouletteResultSkill.id]++;
+      }
+      rouletteResultSkill.apply();
+      okBtn.style.display = 'block';
+    }
+  }, 75);
+}
+
+function closeRoulette() {
+  document.getElementById('roulette-modal').style.display = 'none';
+  isPaused = false;
+}
+
+// ポーズ画面（所持スキル・イボルブ表）
+function openPauseModal() {
+  isPaused = true;
+  const wGrid = document.getElementById('pause-weapons');
+  const pGrid = document.getElementById('pause-passives');
+  wGrid.innerHTML = ''; pGrid.innerHTML = '';
+
+  const wp = WEAPONS[player.weaponId];
+  const weaponKeys = ['mainWeapon', 'guardian', 'lightning', 'molotov', 'drill'];
+  let wCount = 0;
+  weaponKeys.forEach(k => {
+    if (skillState[k] > 0) {
+      wCount++;
+      const isEvo = evoState[k];
+      const icon = k === 'mainWeapon' ? (isEvo ? wp.evoIcon : wp.icon) : SKILL_DEFS[k].icon;
+      const stars = isEvo ? '★EVO' : '★'.repeat(skillState[k]);
+      wGrid.innerHTML += `<div class="mini-slot ${isEvo ? 'evo-done' : ''}">${icon}<span class="mini-stars">${stars}</span></div>`;
+    }
+  });
+  for (let i = wCount; i < 6; i++) wGrid.innerHTML += `<div class="mini-slot" style="opacity:0.3;">・<span class="mini-stars">-</span></div>`;
+
+  const passiveKeys = ['rapid', 'might', 'heart', 'xpScroll', 'oilBond', 'ammoThruster', 'magnet'];
+  let pCount = 0;
+  passiveKeys.forEach(k => {
+    if (skillState[k] > 0) {
+      pCount++;
+      pGrid.innerHTML += `<div class="mini-slot">${SKILL_DEFS[k].icon}<span class="mini-stars">${'★'.repeat(skillState[k])}</span></div>`;
+    }
+  });
+  for (let i = pCount; i < 6; i++) pGrid.innerHTML += `<div class="mini-slot" style="opacity:0.3;">・<span class="mini-stars">-</span></div>`;
+
+  document.getElementById('evo-guide-list').innerHTML = `
+    <b>【イボルブ進化レシピ（武器★5＋対応補助★1以上）】</b><br>
+    ・${wp.icon}${wp.name} ＋ ${SKILL_DEFS[wp.evoPair].icon}${SKILL_DEFS[wp.evoPair].title} → <b>${wp.evoIcon}${wp.evoName}</b><br>
+    ・🥏ガーディアン ＋ 🔋弾倉 → <b>🔥ディフェンサー</b><br>
+    ・⚡落雷 ＋ 🧲磁石 → <b>🌩️サンダーバッテリー</b><br>
+    ・🍾火炎瓶 ＋ 🛢️石油債券 → <b>🔵インフェルノボム</b><br>
+    ・🔩ドリル ＋ 🚀推進器 → <b>☄️ホイッスルショット</b>
+  `;
+  document.getElementById('pause-modal').style.display = 'flex';
+}
+
+function closePauseModal() {
+  document.getElementById('pause-modal').style.display = 'none';
+  isPaused = false;
+}
+// 5. 敵・ボス・木箱・ドリルのスポーン
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
   const stageMult = 1 + (selectedStage - 1) * 0.45;
@@ -389,7 +604,7 @@ function spawnEnemy() {
 
 function spawnBoss(isFinal) {
   const stageMult = 1 + (selectedStage - 1) * 0.55;
-  const baseHp = isFinal ? 1800 : 750;
+  const baseHp = isFinal ? 1900 : 800;
   const maxHp = Math.floor(baseHp * stageMult);
 
   enemies.push({
@@ -408,15 +623,22 @@ function spawnBoss(isFinal) {
   playSE('boom');
 }
 
-function spawnFieldItem() {
+function spawnCrate() {
   const angle = Math.random() * Math.PI * 2;
-  const dist = 160 + Math.random() * 240;
-  const types = ['bomb', 'magnet', 'meat'];
-  items.push({
+  const dist = 160 + Math.random() * 320;
+  crates.push({
     x: player.x + Math.cos(angle) * dist,
     y: player.y + Math.sin(angle) * dist,
-    type: types[Math.floor(Math.random() * types.length)],
-    radius: 16
+    radius: 18, hp: 15, hitFlash: 0
+  });
+}
+
+function spawnDrill() {
+  const a = Math.random() * Math.PI * 2;
+  drills.push({
+    x: player.x, y: player.y,
+    vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5,
+    radius: 10, isEvo: evoState.drill
   });
 }
 
@@ -438,6 +660,23 @@ function damageEnemy(e, rawDmg) {
   e.hp -= dmg;
   e.hitFlash = 4;
   addFloatingText(e.x + (Math.random() - 0.5) * 16, e.y - e.radius, dmg, e.isBoss ? '#ffd54f' : '#fff');
+}
+
+function hitCratesAt(x, y, r, dmg) {
+  for (let i = crates.length - 1; i >= 0; i--) {
+    const c = crates[i];
+    if (Math.hypot(x - c.x, y - c.y) < r + c.radius) {
+      c.hp -= dmg;
+      c.hitFlash = 4;
+      if (c.hp <= 0) {
+        playSE('hit');
+        const dropTypes = ['meat', 'bomb', 'magnet', 'coin', 'coin'];
+        const t = dropTypes[Math.floor(Math.random() * dropTypes.length)];
+        items.push({ x: c.x, y: c.y, type: t, radius: 16 });
+        crates.splice(i, 1);
+      }
+    }
+  }
 }
 
 // 6. メイン更新ループ
@@ -481,8 +720,9 @@ function update() {
 
   const spawnRate = finalBossSpawned ? 65 : Math.max(12, 46 - Math.floor(elapsedSec / 3));
   if (frameCount % spawnRate === 0 && enemies.length < 90) spawnEnemy();
-  if (frameCount % 550 === 0 && items.length < 5) spawnFieldItem();
+  if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
 
+  // メイン武器＆イボルブ攻撃
   player.attackTimer++;
   if (player.attackTimer >= player.attackCooldown) {
     const target = getNearestEnemy();
@@ -490,33 +730,37 @@ function update() {
 
     if (target || player.weaponId === 'bat' || player.weaponId === 'lightchaser') {
       player.attackTimer = 0;
-      const count = 1 + player.extraProjectiles;
+      const isMainEvo = evoState.mainWeapon;
+      const count = 1 + player.extraProjectiles + (isMainEvo ? 2 : 0);
 
       if (player.weaponId === 'kunai') {
         playSE('shoot');
         for (let i = 0; i < count; i++) {
-          const a = fireAngle + (i - (count - 1) / 2) * 0.12;
+          const a = fireAngle + (i - (count - 1) / 2) * 0.1;
           bullets.push({
-            x: player.x, y: player.y, vx: Math.cos(a) * 10, vy: Math.sin(a) * 10,
-            radius: 6, dmg: player.baseDamage, pierce: 1, life: 55, color: '#80d8ff'
+            x: player.x, y: player.y, vx: Math.cos(a) * (isMainEvo ? 13 : 10), vy: Math.sin(a) * (isMainEvo ? 13 : 10),
+            radius: isMainEvo ? 8 : 6, dmg: player.baseDamage * (isMainEvo ? 1.4 : 1),
+            pierce: isMainEvo ? 3 : 1, life: 55, color: isMainEvo ? '#ff1744' : '#80d8ff'
           });
         }
       } else if (player.weaponId === 'shotgun') {
         playSE('shoot');
-        const pellets = 4 + player.extraProjectiles;
+        const pellets = (isMainEvo ? 7 : 4) + player.extraProjectiles;
         for (let i = 0; i < pellets; i++) {
-          const a = fireAngle + (i - (pellets - 1) / 2) * 0.14;
+          const a = fireAngle + (i - (pellets - 1) / 2) * 0.13;
           bullets.push({
-            x: player.x, y: player.y, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9,
-            radius: 5, dmg: player.baseDamage, pierce: 1, life: 32, color: '#ffd54f'
+            x: player.x, y: player.y, vx: Math.cos(a) * 10, vy: Math.sin(a) * 10,
+            radius: 5, dmg: player.baseDamage * (isMainEvo ? 1.3 : 1),
+            pierce: isMainEvo ? 2 : 1, life: 34, color: isMainEvo ? '#ff5252' : '#ffd54f'
           });
         }
       } else if (player.weaponId === 'bat') {
         playSE('slash');
         slashes.push({
           x: player.x, y: player.y, angle: fireAngle,
-          radius: 95 + player.extraProjectiles * 12,
-          dmg: player.baseDamage, knockback: 28, life: 12, maxLife: 12, color: '#ffffff'
+          radius: (isMainEvo ? 135 : 95) + player.extraProjectiles * 12,
+          isFullCircle: isMainEvo,
+          dmg: player.baseDamage * (isMainEvo ? 1.5 : 1), knockback: 30, life: 12, maxLife: 12
         });
       } else if (player.weaponId === 'lightchaser') {
         playSE('slash');
@@ -524,23 +768,87 @@ function update() {
           const a = fireAngle + (i - (count - 1) / 2) * 0.25;
           bullets.push({
             x: player.x, y: player.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
-            radius: 26, dmg: player.baseDamage, pierce: 99, life: 45, isWave: true, angle: a, color: '#ff1744'
+            radius: isMainEvo ? 36 : 26, dmg: player.baseDamage * (isMainEvo ? 1.5 : 1),
+            pierce: 99, life: 48, isWave: true, angle: a, color: isMainEvo ? '#ffd54f' : '#ff1744'
           });
         }
       }
     }
   }
 
+  // 火炎瓶＆インフェルノボム
+  if (player.molotovLv > 0) {
+    player.molotovTimer++;
+    const cd = evoState.molotov ? 65 : Math.max(70, 140 - player.molotovLv * 12);
+    if (player.molotovTimer >= cd) {
+      player.molotovTimer = 0;
+      const bottles = evoState.molotov ? 4 : Math.min(4, Math.ceil(player.molotovLv / 2) + 1);
+      for (let b = 0; b < bottles; b++) {
+        const a = (Math.PI * 2 / bottles) * b + Math.random() * 0.5;
+        const dist = 70 + Math.random() * 70;
+        fireZones.push({
+          x: player.x + Math.cos(a) * dist,
+          y: player.y + Math.sin(a) * dist,
+          radius: evoState.molotov ? 68 : 48,
+          dmg: evoState.molotov ? 22 : (8 + player.molotovLv * 3),
+          isEvo: evoState.molotov,
+          life: evoState.molotov ? 210 : 150
+        });
+      }
+    }
+  }
+
+  for (let i = fireZones.length - 1; i >= 0; i--) {
+    const fz = fireZones[i];
+    fz.life--;
+    if (fz.life <= 0) { fireZones.splice(i, 1); continue; }
+    if (fz.life % 18 === 0) {
+      hitCratesAt(fz.x, fz.y, fz.radius, fz.dmg);
+      for (const e of enemies) {
+        if (Math.hypot(e.x - fz.x, e.y - fz.y) < fz.radius + e.radius) damageEnemy(e, fz.dmg);
+      }
+    }
+  }
+
+  // ドリルショット＆ホイッスルショット
+  const spdMult = 1 + skillState.ammoThruster * 0.12;
+  for (const d of drills) {
+    if (d.isEvo && enemies.length > 0 && frameCount % 25 === 0) {
+      const target = enemies[Math.floor(Math.random() * enemies.length)];
+      const a = Math.atan2(target.y - d.y, target.x - d.x);
+      d.vx = Math.cos(a) * 8.5 * spdMult;
+      d.vy = Math.sin(a) * 8.5 * spdMult;
+    }
+    d.x += d.vx; d.y += d.vy;
+
+    // 画面端バウンド（プレイヤー基準のカメラ範囲）
+    const halfW = canvas.width / 2 - 12;
+    const halfH = canvas.height / 2 - 12;
+    if (d.x < player.x - halfW) { d.x = player.x - halfW; d.vx = Math.abs(d.vx); }
+    if (d.x > player.x + halfW) { d.x = player.x + halfW; d.vx = -Math.abs(d.vx); }
+    if (d.y < player.y - halfH) { d.y = player.y - halfH; d.vy = Math.abs(d.vy); }
+    if (d.y > player.y + halfH) { d.y = player.y + halfH; d.vy = -Math.abs(d.vy); }
+
+    const dDmg = d.isEvo ? 42 : (14 + player.drillLv * 6);
+    hitCratesAt(d.x, d.y, d.radius, dDmg);
+    for (const e of enemies) {
+      if (Math.hypot(d.x - e.x, d.y - e.y) < d.radius + e.radius && e.hitFlash === 0) {
+        damageEnemy(e, dDmg);
+      }
+    }
+  }
+
+  // 落雷＆サンダーバッテリー
   if (player.lightningLv > 0) {
     player.lightningTimer++;
-    const cd = player.lightningEvo ? 38 : Math.max(45, 110 - player.lightningLv * 12);
+    const cd = evoState.lightning ? 36 : Math.max(45, 110 - player.lightningLv * 12);
     if (player.lightningTimer >= cd && enemies.length > 0) {
       player.lightningTimer = 0;
-      const strikes = player.lightningEvo ? 3 : Math.min(3, Math.ceil(player.lightningLv / 2));
+      const strikes = evoState.lightning ? 4 : Math.min(3, Math.ceil(player.lightningLv / 2));
       for (let s = 0; s < strikes; s++) {
         const target = enemies[Math.floor(Math.random() * enemies.length)];
         if (target) {
-          const dmg = (player.lightningEvo ? 65 : 28 + player.lightningLv * 8);
+          const dmg = evoState.lightning ? 70 : (28 + player.lightningLv * 8);
           damageEnemy(target, dmg);
           slashes.push({ x: target.x, y: target.y, isLightning: true, life: 10, maxLife: 10 });
           playSE('hit');
@@ -549,39 +857,41 @@ function update() {
     }
   }
 
+  // ガーディアン＆ディフェンサー
   if (player.guardianCount > 0) {
-    player.guardianAngle += player.guardianEvo ? 0.085 : 0.045;
-    const orbitRadius = player.guardianEvo ? 78 : 66;
+    player.guardianAngle += evoState.guardian ? 0.09 : 0.045;
+    const orbitRadius = evoState.guardian ? 80 : 66;
     for (let g = 0; g < player.guardianCount; g++) {
       const a = player.guardianAngle + (Math.PI * 2 / player.guardianCount) * g;
       const gx = player.x + Math.cos(a) * orbitRadius;
       const gy = player.y + Math.sin(a) * orbitRadius;
+      const gDmg = evoState.guardian ? 26 : 10;
 
+      hitCratesAt(gx, gy, 14, gDmg);
       for (const e of enemies) {
-        if (Math.hypot(gx - e.x, gy - e.y) < 13 + e.radius) {
-          if (e.hitFlash === 0) {
-            const gDmg = player.guardianEvo ? 24 : 10;
-            damageEnemy(e, gDmg);
-            const push = (player.guardianEvo ? 12 : 6) * e.knockbackResist;
-            const pushAngle = Math.atan2(e.y - player.y, e.x - player.x);
-            e.x += Math.cos(pushAngle) * push;
-            e.y += Math.sin(pushAngle) * push;
-          }
+        if (Math.hypot(gx - e.x, gy - e.y) < 13 + e.radius && e.hitFlash === 0) {
+          damageEnemy(e, gDmg);
+          const push = (evoState.guardian ? 12 : 6) * e.knockbackResist;
+          const pushAngle = Math.atan2(e.y - player.y, e.x - player.x);
+          e.x += Math.cos(pushAngle) * push;
+          e.y += Math.sin(pushAngle) * push;
         }
       }
     }
   }
 
+  // 近接斬撃判定
   for (let i = slashes.length - 1; i >= 0; i--) {
     const sl = slashes[i];
     if (sl.life === sl.maxLife && !sl.isLightning) {
+      hitCratesAt(sl.x, sl.y, sl.radius, sl.dmg);
       for (const e of enemies) {
         const dist = Math.hypot(e.x - sl.x, e.y - sl.y);
         if (dist < sl.radius + e.radius) {
           const angleToE = Math.atan2(e.y - sl.y, e.x - sl.x);
           let diff = Math.abs(angleToE - sl.angle);
           if (diff > Math.PI) diff = Math.PI * 2 - diff;
-          if (diff < 1.1) {
+          if (sl.isFullCircle || diff < 1.15) {
             damageEnemy(e, sl.dmg);
             const kb = sl.knockback * e.knockbackResist;
             e.x += Math.cos(angleToE) * kb;
@@ -594,11 +904,13 @@ function update() {
     if (sl.life <= 0) slashes.splice(i, 1);
   }
 
+  // 弾の移動と当たり判定
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     b.x += b.vx; b.y += b.vy; b.life--;
     if (b.life <= 0) { bullets.splice(i, 1); continue; }
 
+    hitCratesAt(b.x, b.y, b.radius, b.dmg);
     for (const e of enemies) {
       if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
         if (!b.hitList) b.hitList = new Set();
@@ -612,6 +924,9 @@ function update() {
     }
   }
 
+  for (const c of crates) { if (c.hitFlash > 0) c.hitFlash--; }
+
+  // 敵AI・物理押し出し
   let activeBoss = null;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
@@ -698,6 +1013,7 @@ function update() {
     }
   }
 
+  // 敵の撃破処理
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
@@ -713,17 +1029,31 @@ function update() {
         addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f');
       } else {
         gems.push({ x: e.x, y: e.y, value: e.kind === 'charger' ? 8 : 3, isBig: e.kind === 'charger' });
+        if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
       }
     }
   }
 
+  // アイテム取得
+  const coinMult = 1 + skillState.oilBond * 0.3;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
-    if (Math.hypot(player.x - it.x, player.y - it.y) < player.radius + it.radius) {
+    const dist = Math.hypot(player.x - it.x, player.y - it.y);
+    if (it.type === 'coin' && dist < player.magnetRange) {
+      const a = Math.atan2(player.y - it.y, player.x - it.x);
+      it.x += Math.cos(a) * 9; it.y += Math.sin(a) * 9;
+    }
+
+    if (dist < player.radius + it.radius) {
       if (it.type === 'chest') {
         items.splice(i, 1);
-        openSkillModal('🎁 ボス宝箱ボーナス！');
+        startChestRoulette();
         return;
+      } else if (it.type === 'coin') {
+        playSE('gem');
+        const gain = Math.floor(15 * coinMult);
+        battleCoins += gain;
+        addFloatingText(player.x, player.y - 24, `+${gain}🪙`, '#ffe57f');
       } else if (it.type === 'bomb') {
         screenFlash = 10; playSE('boom');
         addFloatingText(player.x, player.y - 30, 'MEGA BOOM!!', '#ff5252');
@@ -743,6 +1073,7 @@ function update() {
     }
   }
 
+  // ジェム回収
   for (let i = gems.length - 1; i >= 0; i--) {
     const g = gems[i];
     const dist = Math.hypot(player.x - g.x, player.y - g.y);
@@ -751,7 +1082,7 @@ function update() {
       g.x += Math.cos(a) * 9.5; g.y += Math.sin(a) * 9.5;
     }
     if (dist < player.radius + 10) {
-      player.xp += g.value;
+      player.xp += g.value * player.xpMult;
       gems.splice(i, 1);
       playSE('gem');
       if (player.xp >= player.nextXp) {
@@ -769,9 +1100,10 @@ function update() {
     if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
   }
 
-  document.getElementById('xp-bar').style.width = `${(player.xp / player.nextXp) * 100}%`;
+  document.getElementById('xp-bar').style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
   document.getElementById('lv-text').innerText = `LV.${player.lv}`;
   document.getElementById('kill-text').innerText = `💀 ${killCount}`;
+  document.getElementById('battle-coin-text').innerText = `🪙 ${battleCoins}`;
   const min = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const sec = String(elapsedSec % 60).padStart(2, '0');
   document.getElementById('time-text').innerText = `${min}:${sec} / 01:30`;
@@ -781,8 +1113,10 @@ function triggerStageClear() {
   isGameOver = true;
   playSE('levelup');
   const clearedStage = selectedStage;
-  const reward = 100 + clearedStage * 50;
-  saveData.gems += reward;
+  const gemReward = 100 + clearedStage * 50;
+  const coinReward = 150 + clearedStage * 100 + battleCoins;
+  saveData.gems += gemReward;
+  saveData.coins += coinReward;
   if (clearedStage === saveData.maxStage) {
     saveData.maxStage++;
     selectedStage = saveData.maxStage;
@@ -791,24 +1125,25 @@ function triggerStageClear() {
 
   document.getElementById('result-title').innerText = `STAGE ${clearedStage} CLEAR!`;
   document.getElementById('result-title').style.color = '#ffd54f';
-  document.getElementById('result-detail').innerHTML = `撃破数: ${killCount}体<br>クリア報酬: <span style="color:#84ffff;">💎 +${reward}</span>`;
+  document.getElementById('result-detail').innerHTML = `撃破数: ${killCount}体<br>報酬: <span style="color:#84ffff;">💎+${gemReward}</span> / <span style="color:#ffe57f;">🪙+${coinReward}</span>`;
   document.getElementById('result-modal').style.display = 'flex';
 }
 
 function triggerGameOver() {
   isGameOver = true;
   playSE('boom');
-  const bonus = Math.floor(killCount * 0.5);
-  saveData.gems += bonus;
+  const gemBonus = Math.floor(killCount * 0.4);
+  saveData.gems += gemBonus;
+  saveData.coins += battleCoins;
   saveGame();
 
   document.getElementById('result-title').innerText = 'GAME OVER';
   document.getElementById('result-title').style.color = '#ff5252';
-  document.getElementById('result-detail').innerHTML = `生存時間: ${document.getElementById('time-text').innerText.split(' ')[0]} / 撃破数: ${killCount}体<br>参加報酬: <span style="color:#84ffff;">💎 +${bonus}</span>`;
+  document.getElementById('result-detail').innerHTML = `生存時間: ${document.getElementById('time-text').innerText.split(' ')[0]} / 撃破数: ${killCount}体<br>獲得: <span style="color:#84ffff;">💎+${gemBonus}</span> / <span style="color:#ffe57f;">🪙+${battleCoins}</span>`;
   document.getElementById('result-modal').style.display = 'flex';
 }
 
-// 7. 描画処理
+// 7. 描画処理（可愛いポップ絵柄をそのままキープ）
 function drawPlayer(x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -824,7 +1159,7 @@ function drawPlayer(x, y) {
   ctx.fillStyle = '#ffcc80';
   ctx.beginPath(); ctx.arc(0, -10, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  ctx.fillStyle = player.weaponId === 'lightchaser' ? '#ff1744' : '#e53935';
+  ctx.fillStyle = (player.weaponId === 'lightchaser' || evoState.mainWeapon) ? '#ff1744' : '#e53935';
   ctx.beginPath(); ctx.arc(0, -12, 11.5, Math.PI, 0); ctx.fill(); ctx.stroke();
   ctx.fillRect(-12, -13, 24, 4);
 
@@ -832,10 +1167,10 @@ function drawPlayer(x, y) {
   ctx.beginPath(); ctx.arc(player.facing * 4, -9, 2, 0, Math.PI * 2); ctx.fill();
 
   if (player.weaponId === 'lightchaser') {
-    ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 4;
+    ctx.strokeStyle = evoState.mainWeapon ? '#ffd54f' : '#ff1744'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 26, -14); ctx.stroke();
   } else if (player.weaponId === 'bat') {
-    ctx.strokeStyle = '#d7ccc8'; ctx.lineWidth = 5;
+    ctx.strokeStyle = evoState.mainWeapon ? '#ff1744' : '#d7ccc8'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(player.facing * 8, 6); ctx.lineTo(player.facing * 24, -10); ctx.stroke();
   } else {
     ctx.fillStyle = '#455a64';
@@ -883,16 +1218,27 @@ function drawEnemy(e) {
   ctx.restore();
 }
 
+function drawCrate(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.fillStyle = c.hitFlash > 0 ? '#fff' : '#8d6e63';
+  ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2.5;
+  ctx.fillRect(-15, -15, 30, 30);
+  ctx.strokeRect(-15, -15, 30, 30);
+  ctx.beginPath(); ctx.moveTo(-15, -15); ctx.lineTo(15, 15); ctx.stroke();
+  ctx.restore();
+}
+
 function drawFieldItem(it) {
   ctx.save();
   ctx.translate(it.x, it.y + Math.sin(frameCount * 0.1) * 3);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
 
-  ctx.font = '24px sans-serif';
+  ctx.font = '22px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const iconMap = { bomb: '💣', magnet: '🧲', meat: '🍖', chest: '🎁' };
+  const iconMap = { bomb: '💣', magnet: '🧲', meat: '🍖', chest: '🎁', coin: '🪙' };
   ctx.fillText(iconMap[it.type] || '✨', 0, 0);
   ctx.restore();
 }
@@ -922,6 +1268,13 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(player.x - canvas.width / 2, y); ctx.lineTo(player.x + canvas.width / 2, y); ctx.stroke();
   }
 
+  // 火炎瓶エリア描画
+  for (const fz of fireZones) {
+    ctx.fillStyle = fz.isEvo ? 'rgba(0, 229, 255, 0.28)' : 'rgba(255, 87, 34, 0.28)';
+    ctx.beginPath(); ctx.arc(fz.x, fz.y, fz.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = fz.isEvo ? '#00e5ff' : '#ff6f00'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
   for (const g of gems) {
     ctx.fillStyle = g.isBig ? '#ffea00' : '#00e676';
     ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
@@ -932,6 +1285,7 @@ function draw() {
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
+  for (const c of crates) drawCrate(c);
   for (const it of items) drawFieldItem(it);
 
   enemies.sort((a, b) => a.y - b.y);
@@ -939,38 +1293,55 @@ function draw() {
 
   drawPlayer(player.x, player.y);
 
+  // ガーディアン描画
   if (player.guardianCount > 0) {
-    const orbitRadius = player.guardianEvo ? 78 : 66;
+    const orbitRadius = evoState.guardian ? 80 : 66;
     for (let g = 0; g < player.guardianCount; g++) {
       const a = player.guardianAngle + (Math.PI * 2 / player.guardianCount) * g;
       const gx = player.x + Math.cos(a) * orbitRadius;
       const gy = player.y + Math.sin(a) * orbitRadius;
-      ctx.fillStyle = player.guardianEvo ? '#ff1744' : '#00e5ff';
+      ctx.fillStyle = evoState.guardian ? '#ff1744' : '#00e5ff';
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(gx, gy, player.guardianEvo ? 15 : 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(gx, gy, evoState.guardian ? 15 : 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
   }
 
+  // ドリル描画
+  for (const d of drills) {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(Math.atan2(d.vy, d.vx));
+    ctx.fillStyle = d.isEvo ? '#ff1744' : '#b0bec5';
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -7); ctx.lineTo(-10, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 近接斬撃＆落雷エフェクト
   for (const sl of slashes) {
     if (sl.isLightning) {
-      ctx.strokeStyle = '#ffea00'; ctx.lineWidth = 5;
+      ctx.strokeStyle = evoState.lightning ? '#00e5ff' : '#ffea00'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(sl.x - 10, sl.y - 180); ctx.lineTo(sl.x + 8, sl.y - 90); ctx.lineTo(sl.x, sl.y); ctx.stroke();
     } else {
       ctx.save();
       ctx.translate(sl.x, sl.y);
       ctx.rotate(sl.angle);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, sl.radius, -1.0, 1.0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.35)' : 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      if (sl.isFullCircle) ctx.arc(0, 0, sl.radius, 0, Math.PI * 2);
+      else { ctx.moveTo(0, 0); ctx.arc(0, 0, sl.radius, -1.0, 1.0); ctx.closePath(); }
+      ctx.fill();
       ctx.restore();
     }
   }
 
+  // プレイヤー弾
   for (const b of bullets) {
     if (b.isWave) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
-      ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 7;
+      ctx.strokeStyle = b.color; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.arc(-8, 0, b.radius, -1.1, 1.1); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(-6, 0, b.radius - 2, -0.9, 0.9); ctx.stroke();
@@ -981,6 +1352,7 @@ function draw() {
     }
   }
 
+  // 敵弾
   for (const eb of enemyBullets) {
     ctx.fillStyle = '#e040fb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
