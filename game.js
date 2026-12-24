@@ -1,4 +1,4 @@
-// メインゲームループ・バトル進行・ラッシュ演出・ペット共闘
+// メインゲームループ・バトル進行・3分ステージ・ラッシュ演出・ペット共闘
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -12,10 +12,11 @@ let playFrames = 0;
 let killCount = 0;
 let battleCoins = 0;
 let screenFlash = 0;
-let midBossSpawned = false;
+let midBoss1Spawned = false;
+let midBoss2Spawned = false;
 let finalBossSpawned = false;
-let rush30Done = false;
-let rush60Done = false;
+let rush1Done = false;
+let rush2Done = false;
 let rushBossTimer = 0;
 
 let player = {};
@@ -63,10 +64,11 @@ function startGame(mode = 'normal') {
   playFrames = 0;
   killCount = 0;
   battleCoins = 0;
-  midBossSpawned = false;
+  midBoss1Spawned = false;
+  midBoss2Spawned = false;
   finalBossSpawned = false;
-  rush30Done = false;
-  rush60Done = false;
+  rush1Done = false;
+  rush2Done = false;
   rushBossTimer = 0;
 
   const stats = getPlayerTotalStats();
@@ -79,7 +81,7 @@ function startGame(mode = 'normal') {
     hp: stats.totalHp, maxHp: stats.totalHp,
     hasRevive: stats.hasRevive,
     healMult: healMult,
-    lv: 1, xp: 0, nextXp: 10, xpMult: 1.0,
+    lv: 1, xp: 0, nextXp: 8, xpMult: 1.0,
     facing: 1, aimAngle: 0, walkCycle: 0,
     weaponId: wp.id,
     baseDamage: wp.dmg,
@@ -89,7 +91,7 @@ function startGame(mode = 'normal') {
     attackCooldown: wp.cooldown,
     attackTimer: 0,
     extraProjectiles: 0,
-    magnetRange: 90,
+    magnetRange: 95,
     guardianCount: 0, guardianAngle: 0,
     lightningLv: 0, lightningTimer: 0,
     molotovLv: 0, molotovTimer: 0,
@@ -156,13 +158,13 @@ function triggerHordeRush() {
   banner.style.display = 'block';
   setTimeout(() => banner.style.display = 'none', 3500);
 
-  for (let i = 0; i < 28; i++) {
-    const a = (Math.PI * 2 / 28) * i;
+  for (let i = 0; i < 32; i++) {
+    const a = (Math.PI * 2 / 32) * i;
     enemies.push({
       x: player.x + Math.cos(a) * 340,
       y: player.y + Math.sin(a) * 340,
       kind: 'normal', isBoss: false,
-      radius: 14, speed: 2.1, hp: 18, maxHp: 18,
+      radius: 14, speed: 2.1, hp: 20, maxHp: 20,
       knockbackResist: 1.0, shootTimer: 0, hitFlash: 0, slowTimer: 0
     });
   }
@@ -171,15 +173,15 @@ function triggerHordeRush() {
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
   const stageMult = 1 + (selectedStage - 1) * 0.45;
-  const timeMult = 1 + (elapsedSec / 22);
+  const timeMult = 1 + (elapsedSec / 35);
   const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
   const angle = Math.random() * Math.PI * 2;
   const dist = 480;
 
   const r = Math.random();
   let kind = 'normal';
-  if (elapsedSec > 12 && r < 0.22) kind = 'charger';
-  else if (elapsedSec > 20 && r < 0.38) kind = 'spitter';
+  if (elapsedSec > 18 && r < 0.22) kind = 'charger';
+  else if (elapsedSec > 35 && r < 0.38) kind = 'spitter';
 
   enemies.push({
     x: player.x + Math.cos(angle) * dist,
@@ -197,7 +199,7 @@ function spawnEnemy() {
 
 function spawnBoss(isFinal) {
   const stageMult = 1 + (selectedStage - 1) * 0.55;
-  const baseHp = isFinal ? 1900 : 800;
+  const baseHp = isFinal ? 2600 : 950;
   const maxHp = Math.floor(baseHp * stageMult);
 
   enemies.push({
@@ -280,13 +282,14 @@ function update() {
     rushBossTimer++;
     if (rushBossTimer >= 900 && !finalBossSpawned) {
       rushBossTimer = 0;
-      spawnBoss(elapsedSec >= 75);
+      spawnBoss(elapsedSec >= 120);
     }
   } else {
-    if (elapsedSec >= 30 && !rush30Done) { rush30Done = true; triggerHordeRush(); }
-    if (elapsedSec >= 60 && !rush60Done) { rush60Done = true; triggerHordeRush(); }
-    if (elapsedSec >= 45 && !midBossSpawned) { midBossSpawned = true; spawnBoss(false); }
-    if (elapsedSec >= 90 && !finalBossSpawned) { finalBossSpawned = true; spawnBoss(true); }
+    if (elapsedSec >= 60 && !midBoss1Spawned) { midBoss1Spawned = true; spawnBoss(false); }
+    if (elapsedSec >= 90 && !rush1Done) { rush1Done = true; triggerHordeRush(); }
+    if (elapsedSec >= 120 && !midBoss2Spawned) { midBoss2Spawned = true; spawnBoss(false); }
+    if (elapsedSec >= 150 && !rush2Done) { rush2Done = true; triggerHordeRush(); }
+    if (elapsedSec >= 180 && !finalBossSpawned) { finalBossSpawned = true; spawnBoss(true); }
   }
 
   let dx = 0, dy = 0;
@@ -339,9 +342,9 @@ function update() {
     }
   }
 
-  const baseRate = gameMode === 'hyper' ? 24 : 46;
-  const spawnRate = finalBossSpawned ? 65 : Math.max(10, baseRate - Math.floor(elapsedSec / 3));
-  if (frameCount % spawnRate === 0 && enemies.length < 105) spawnEnemy();
+  const baseRate = gameMode === 'hyper' ? 24 : 42;
+  const spawnRate = finalBossSpawned ? 65 : Math.max(10, baseRate - Math.floor(elapsedSec / 6));
+  if (frameCount % spawnRate === 0 && enemies.length < 110) spawnEnemy();
   if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
@@ -772,7 +775,7 @@ function update() {
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
         addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f');
       } else {
-        gems.push({ x: e.x, y: e.y, value: e.kind === 'charger' ? 8 : 3, isBig: e.kind === 'charger' });
+        gems.push({ x: e.x, y: e.y, value: e.kind === 'charger' ? 10 : 4, isBig: e.kind === 'charger' });
         if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
       }
     }
@@ -831,7 +834,7 @@ function update() {
       if (player.xp >= player.nextXp) {
         player.xp -= player.nextXp;
         player.lv++;
-        player.nextXp = Math.floor(player.nextXp * 1.32);
+        player.nextXp = Math.floor(player.nextXp * 1.18);
         openSkillModal('LEVEL UP！スキル選択');
       }
     }
@@ -849,7 +852,7 @@ function update() {
   document.getElementById('battle-coin-text').innerText = `🪙 ${battleCoins}`;
   const min = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const sec = String(elapsedSec % 60).padStart(2, '0');
-  document.getElementById('time-text').innerText = `${min}:${sec} / 01:30`;
+  document.getElementById('time-text').innerText = `${min}:${sec} / 03:00`;
 }
 
 function handlePlayerDeath() {
