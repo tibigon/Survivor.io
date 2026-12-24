@@ -1,4 +1,4 @@
-// 描画処理専用ファイル（ド派手エフェクト・発光グロー・火花パーティクル・画面揺れ・コンボ表示対応）
+// 描画処理専用ファイル（ロビー光る台座＋ド派手発光エフェクト＋武器イラスト描画対応）
 
 function drawWeaponArt(targetCtx, facingDir, weaponId, isEvoMain) {
   targetCtx.save();
@@ -115,16 +115,28 @@ function drawLobbyCharacters() {
   if (lobbyCanvas && lobbyCanvas.offsetParent !== null) {
     const lCtx = lobbyCanvas.getContext('2d');
     lCtx.clearRect(0, 0, lobbyCanvas.width, lobbyCanvas.height);
-    renderSurvivorSprite(lCtx, 88, 62, 1.85, bob, 1, weaponId, false);
+
+    // 光る立体ステージ台座
+    lCtx.fillStyle = 'rgba(0, 229, 255, 0.25)';
+    lCtx.strokeStyle = '#80d8ff'; lCtx.lineWidth = 2;
+    lCtx.beginPath(); lCtx.ellipse(80, 96, 62, 14, 0, 0, Math.PI * 2); lCtx.fill(); lCtx.stroke();
+
+    renderSurvivorSprite(lCtx, 92, 62, 1.85, bob, 1, weaponId, false);
     lCtx.font = '26px sans-serif';
     lCtx.textAlign = 'center';
-    lCtx.fillText(petData.icon, 36, 86 - bob * 0.8);
+    lCtx.fillText(petData.icon, 40, 86 - bob * 0.8);
   }
 
   const equipCanvas = document.getElementById('equipCharCanvas');
   if (equipCanvas && equipCanvas.offsetParent !== null) {
     const eCtx = equipCanvas.getContext('2d');
     eCtx.clearRect(0, 0, equipCanvas.width, equipCanvas.height);
+
+    // 装備画面用の立体台座
+    eCtx.fillStyle = 'rgba(0, 229, 255, 0.25)';
+    eCtx.strokeStyle = '#80d8ff'; eCtx.lineWidth = 1.5;
+    eCtx.beginPath(); eCtx.ellipse(60, 82, 46, 11, 0, 0, Math.PI * 2); eCtx.fill(); eCtx.stroke();
+
     renderSurvivorSprite(eCtx, 68, 52, 1.65, bob, 1, weaponId, false);
     eCtx.font = '22px sans-serif';
     eCtx.textAlign = 'center';
@@ -132,9 +144,7 @@ function drawLobbyCharacters() {
   }
 }
 setInterval(drawLobbyCharacters, 40);
-
 function drawPlayer(x, y) {
-  // 必殺技バフ中の黄金オーラリング
   if (player.ultActiveTimer > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -304,7 +314,6 @@ function draw() {
   if (gameState !== 'playing') return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // カメラシェイク（画面揺れ）適用
   const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2.2 : 0;
   const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2.2 : 0;
 
@@ -333,7 +342,6 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(-ARENA_HALF, y); ctx.lineTo(ARENA_HALF, y); ctx.stroke();
   }
 
-  // 四方の赤いレーザー境界壁（発光エフェクト）
   ctx.save();
   ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 15;
   ctx.strokeStyle = bossArena ? '#ff1744' : '#ff5252';
@@ -380,11 +388,9 @@ function draw() {
 
   drawPlayer(player.x, player.y);
 
-  // ここから下は加算合成（lighter）でド派手に光らせるエフェクト群！
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 火花・破片パーティクル描画
   for (const pt of particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.color;
@@ -419,7 +425,6 @@ function draw() {
     ctx.save();
     ctx.translate(d.x, d.y);
     ctx.rotate(Math.atan2(d.vy, d.vx));
-    // 長い光の尾（トレイル）
     ctx.fillStyle = d.isEvo ? 'rgba(255, 23, 68, 0.5)' : 'rgba(0, 229, 255, 0.4)';
     ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-36, 0); ctx.lineTo(-6, 5); ctx.closePath(); ctx.fill();
 
@@ -474,7 +479,6 @@ function draw() {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.atan2(b.vy, b.vx));
-      // 残像トレイル
       ctx.fillStyle = b.color;
       ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-24, -3); ctx.lineTo(-24, 3); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff';
@@ -499,21 +503,19 @@ function draw() {
       ctx.beginPath(); ctx.arc(-6, 0, b.radius - 2, -0.9, 0.9); ctx.stroke();
       ctx.restore();
     } else {
-      // 弾丸にも光の尾をつける
       ctx.strokeStyle = b.color; ctx.lineWidth = b.radius * 1.4;
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 2.2, b.y - b.vy * 2.2); ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.radius * 0.7, 0, Math.PI * 2); ctx.fill();
     }
   }
-  ctx.restore(); // lighter合成終了
+  ctx.restore();
 
   for (const eb of enemyBullets) {
     ctx.fillStyle = '#e040fb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
-  // ダメージ＆クリティカルテキスト描画
   ctx.textAlign = 'center';
   for (const ft of floatingTexts) {
     ctx.font = ft.isCrit ? '900 21px sans-serif' : 'bold 15px sans-serif';
@@ -523,7 +525,6 @@ function draw() {
 
   ctx.restore();
 
-  // 連続キルコンボカウンター表示（画面右上）
   if (comboCount >= 5 && comboTimer > 0) {
     ctx.save();
     const scale = Math.min(1.4, 1 + (comboCount / 150));
