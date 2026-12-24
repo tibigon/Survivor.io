@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mini Survivor</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0; padding: 0; background: #111; color: #fff;
+      font-family: sans-serif; display: flex; justify-content: center; align-items: center;
+      height: 100vh; overflow: hidden; touch-action: none;
+    }
+    #game-container { position: relative; width: 100%; max-width: 450px; height: 100%; max-height: 800px; background: #222; }
+    canvas { display: block; width: 100%; height: 100%; }
+    
+    /* UIオーバーレイ */
+    #hud { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; padding: 10px; }
+    #xp-bar-bg { width: 100%; height: 12px; background: #444; border-radius: 6px; overflow: hidden; border: 1px solid #000; }
+    #xp-bar { width: 0%; height: 100%; background: #00e676; transition: width 0.1s; }
+    #stats { display: flex; justify-content: space-between; margin-top: 6px; font-weight: bold; font-size: 14px; text-shadow: 1px 1px 2px #000; }
+
+    /* レベルアップ・ゲームオーバー画面 */
+    .modal {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.8); display: none; flex-direction: column;
+      justify-content: center; align-items: center; padding: 20px; z-index: 10;
+    }
+    .modal h2 { margin-bottom: 20px; color: #ffd54f; }
+    .skill-btn {
+      width: 100%; padding: 15px; margin: 8px 0; background: #333; color: #fff;
+      border: 2px solid #ffd54f; border-radius: 8px; font-size: 16px; cursor: pointer;
+      text-align: left;
+    }
+    .skill-btn:active { background: #555; }
+    .skill-title { font-weight: bold; font-size: 18px; color: #ffd54f; display: block; }
+    .skill-desc { font-size: 13px; color: #ccc; margin-top: 4px; display: block; }
+    #restart-btn {
+      padding: 15px 30px; font-size: 18px; font-weight: bold; background: #ff5252;
+      color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="450" height="800"></canvas>
+  
+  <div id="hud">
+    <div id="xp-bar-bg"><div id="xp-bar"></div></div>
+    <div id="stats">
+      <span id="lv-text">LV: 1</span>
+      <span id="time-text">00:00</span>
+      <span id="kill-text">KILL: 0</span>
+    </div>
+  </div>
+
+  <!-- レベルアップ選択画面 -->
+  <div id="levelup-modal" class="modal">
+    <h2>LEVEL UP!</h2>
+    <div id="skill-choices" style="width: 100%;"></div>
+  </div>
+
+  <!-- ゲームオーバー画面 -->
+  <div id="gameover-modal" class="modal">
+    <h2 style="color: #ff5252;">GAME OVER</h2>
+    <p id="final-score" style="font-size: 18px;"></p>
+    <button id="restart-btn" onclick="location.reload()">もう一度遊ぶ</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// ゲーム状態
+let isPaused = false;
+let isGameOver = false;
+let frameCount = 0;
+let startTime = Date.now();
+let killCount = 0;
+
+// プレイヤー設定
+const player = {
+  x: 0, y: 0, radius: 16, speed: 3.2,
+  hp: 100, maxHp: 100,
+  lv: 1, xp: 0, nextXp: 10,
+  attackDamage: 15, attackCooldown: 45, attackTimer: 0,
+  bulletCount: 1, bulletSpeed: 8, magnetRange: 80
+};
+
+// オブジェクト配列
+let enemies = [];
+let bullets = [];
+let gems = [];
+
+// 入力管理（キーボード＆仮想スティック）
+const keys = {};
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+let touchStart = null;
+let touchCurrent = null;
+
+canvas.addEventListener('pointerdown', e => {
+  const rect = canvas.getBoundingClientRect();
+  touchStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  touchCurrent = { ...touchStart };
+});
+canvas.addEventListener('pointermove', e => {
+  if (!touchStart) return;
+  const rect = canvas.getBoundingClientRect();
+  touchCurrent = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+});
+window.addEventListener('pointerup', () => { touchStart = null; touchCurrent = null; });
+
+// スキル一覧
+const skills = [
+  { title: '攻撃力アップ', desc: '弾のダメージが +10 増加する', apply: () => player.attackDamage += 10 },
+  { title: '連射速度アップ', desc: '攻撃のクールダウンが 15% 短縮', apply: () => player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.85)) },
+  { title: 'マルチショット', desc: '同時に発射する弾数が +1 増える', apply: () => player.bulletCount += 1 },
+  { title: '移動速度アップ', desc: '移動スピードが 15% 上昇する', apply: () => player.speed *= 1.15 },
+  { title: '磁石強化', desc: '経験値ジェムの回収範囲が広がる', apply: () => player.magnetRange += 50 },
+  { title: 'HP回復＆上限UP', desc: '最大HP+20 ＆ HPを50回復', apply: () => { player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 50); } }
+];
+
+function showLevelUp() {
+  isPaused = true;
+  const modal = document.getElementById('levelup-modal');
+  const container = document.getElementById('skill-choices');
+  container.innerHTML = '';
+
+  // ランダムに3つ選ぶ
+  const shuffled = [...skills].sort(() => 0.5 - Math.random()).slice(0, 3);
+  shuffled.forEach(skill => {
+    const btn = document.createElement('button');
+    btn.className = 'skill-btn';
+    btn.innerHTML = `<span class="skill-title">${skill.title}</span><span class="skill-desc">${skill.desc}</span>`;
+    btn.onclick = () => {
+      skill.apply();
+      modal.style.display = 'none';
+      isPaused = false;
+    };
+    container.appendChild(btn);
+  });
+  modal.style.display = 'flex';
+}
+
+// 敵のスポーン
+function spawnEnemy() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 480; // 画面外から出現
+  const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+  const hpMultiplier = 1 + (elapsedSec / 30); // 時間経過で敵が強くなる
+
+  enemies.push({
+    x: player.x + Math.cos(angle) * dist,
+    y: player.y + Math.sin(angle) * dist,
+    radius: 14,
+    speed: 1.4 + Math.random() * 0.6,
+    hp: Math.floor(20 * hpMultiplier),
+    maxHp: Math.floor(20 * hpMultiplier)
+  });
+}
+
+// 一番近い敵を探す
+function getNearestEnemy() {
+  let nearest = null;
+  let minDist = Infinity;
+  for (const e of enemies) {
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < minDist) { minDist = d; nearest = e; }
+  }
+  return nearest;
+}
+
+// 更新処理
+function update() {
+  if (isPaused || isGameOver) return;
+  frameCount++;
+
+  // 1. プレイヤー移動計算
+  let dx = 0, dy = 0;
+  if (keys['w'] || keys['arrowup']) dy -= 1;
+  if (keys['s'] || keys['arrowdown']) dy += 1;
+  if (keys['a'] || keys['arrowleft']) dx -= 1;
+  if (keys['d'] || keys['arrowright']) dx += 1;
+
+  if (touchStart && touchCurrent) {
+    const tx = touchCurrent.x - touchStart.x;
+    const ty = touchCurrent.y - touchStart.y;
+    const dist = Math.hypot(tx, ty);
+    if (dist > 5) { dx = tx / dist; dy = ty / dist; }
+  } else if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    dx /= len; dy /= len;
+  }
+
+  player.x += dx * player.speed;
+  player.y += dy * player.speed;
+
+  // 2. 敵の出現（時間経過で出現頻度アップ）
+  const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+  const spawnRate = Math.max(10, 50 - Math.floor(elapsedSec / 3));
+  if (frameCount % spawnRate === 0) spawnEnemy();
+
+  // 3. 自動攻撃
+  player.attackTimer++;
+  if (player.attackTimer >= player.attackCooldown) {
+    const target = getNearestEnemy();
+    if (target) {
+      player.attackTimer = 0;
+      const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+      const spread = 0.15; // 複数弾の広がり角度
+
+      for (let i = 0; i < player.bulletCount; i++) {
+        const offset = (i - (player.bulletCount - 1) / 2) * spread;
+        const angle = baseAngle + offset;
+        bullets.push({
+          x: player.x, y: player.y,
+          vx: Math.cos(angle) * player.bulletSpeed,
+          vy: Math.sin(angle) * player.bulletSpeed,
+          radius: 5, life: 60
+        });
+      }
+    }
+  }
+
+  // 4. 弾の移動と当たり判定
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx; b.y += b.vy; b.life--;
+    if (b.life <= 0) { bullets.splice(i, 1); continue; }
+
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
+        e.hp -= player.attackDamage;
+        bullets.splice(i, 1);
+        if (e.hp <= 0) {
+          gems.push({ x: e.x, y: e.y, value: 3 });
+          enemies.splice(j, 1);
+          killCount++;
+        }
+        break;
+      }
+    }
+  }
+
+  // 5. 敵の移動とプレイヤーへのダメージ
+  for (const e of enemies) {
+    const angle = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(angle) * e.speed;
+    e.y += Math.sin(angle) * e.speed;
+
+    if (Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius) {
+      player.hp -= 0.4; // 接触ダメージ
+      if (player.hp <= 0) {
+        isGameOver = true;
+        document.getElementById('final-score').innerText = `生存時間: ${document.getElementById('time-text').innerText} / 撃破数: ${killCount}`;
+        document.getElementById('gameover-modal').style.display = 'flex';
+      }
+    }
+  }
+
+  // 6. 経験値ジェムの回収
+  for (let i = gems.length - 1; i >= 0; i--) {
+    const g = gems[i];
+    const dist = Math.hypot(player.x - g.x, player.y - g.y);
+    if (dist < player.magnetRange) {
+      const angle = Math.atan2(player.y - g.y, player.x - g.x);
+      g.x += Math.cos(angle) * 7;
+      g.y += Math.sin(angle) * 7;
+    }
+    if (dist < player.radius + 8) {
+      player.xp += g.value;
+      gems.splice(i, 1);
+      if (player.xp >= player.nextXp) {
+        player.xp -= player.nextXp;
+        player.lv++;
+        player.nextXp = Math.floor(player.nextXp * 1.35);
+        showLevelUp();
+      }
+    }
+  }
+
+  // HUD更新
+  document.getElementById('xp-bar').style.width = `${(player.xp / player.nextXp) * 100}%`;
+  document.getElementById('lv-text').innerText = `LV: ${player.lv}`;
+  document.getElementById('kill-text').innerText = `KILL: ${killCount}`;
+  const min = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+  const sec = String(elapsedSec % 60).padStart(2, '0');
+  document.getElementById('time-text').innerText = `${min}:${sec}`;
+}
+
+// 描画処理
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // カメラオフセット（プレイヤーを常に画面中央に配置）
+  const camX = canvas.width / 2 - player.x;
+  const camY = canvas.height / 2 - player.y;
+
+  ctx.save();
+  ctx.translate(camX, camY);
+
+  // 背景のグリッド線（移動している感覚を出すため）
+  const gridSize = 60;
+  const startX = Math.floor((player.x - canvas.width / 2) / gridSize) * gridSize;
+  const startY = Math.floor((player.y - canvas.height / 2) / gridSize) * gridSize;
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  for (let x = startX; x < player.x + canvas.width / 2; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, player.y - canvas.height / 2); ctx.lineTo(x, player.y + canvas.height / 2); ctx.stroke();
+  }
+  for (let y = startY; y < player.y + canvas.height / 2; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(player.x - canvas.width / 2, y); ctx.lineTo(player.x + canvas.width / 2, y); ctx.stroke();
+  }
+
+  // 経験値ジェム（緑のひし形）
+  ctx.fillStyle = '#00e676';
+  for (const g of gems) {
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y - 6); ctx.lineTo(g.x + 5, g.y);
+    ctx.lineTo(g.x, g.y + 6); ctx.lineTo(g.x - 5, g.y);
+    ctx.fill();
+  }
+
+  // 敵（赤い丸）
+  for (const e of enemies) {
+    ctx.fillStyle = '#ff5252';
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 弾（黄色い丸）
+  ctx.fillStyle = '#ffd54f';
+  for (const b of bullets) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // プレイヤー（青い丸）
+  ctx.fillStyle = '#40c4ff';
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2); ctx.fill();
+
+  // プレイヤーのHPバー
+  const hpWidth = 40;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(player.x - hpWidth / 2, player.y + 22, hpWidth, 6);
+  ctx.fillStyle = '#00e676';
+  ctx.fillRect(player.x - hpWidth / 2, player.y + 22, hpWidth * Math.max(0, player.hp / player.maxHp), 6);
+
+  ctx.restore();
+
+  // 仮想スティックの描画（タッチ中のみ）
+  if (touchStart && touchCurrent) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(touchStart.x, touchStart.y, 40, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.arc(touchCurrent.x, touchCurrent.y, 15, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
