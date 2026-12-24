@@ -1,66 +1,57 @@
-// 描画処理専用ファイル（正方形アリーナ＋カッコいい武器・エフェクトイラスト＋新強敵描画）
+// 描画処理専用ファイル（ド派手エフェクト・発光グロー・火花パーティクル・画面揺れ・コンボ表示対応）
 
-// 武器ごとのカッコいいイラスト描画
 function drawWeaponArt(targetCtx, facingDir, weaponId, isEvoMain) {
   targetCtx.save();
   targetCtx.translate(facingDir * 8, 4);
   targetCtx.rotate(facingDir === 1 ? -0.45 : Math.PI + 0.45);
 
   if (weaponId === 'twinlance') {
-    // SS級・星滅の双槍（光の槍＆闇の槍の装飾付き）
-    targetCtx.shadowColor = '#00e5ff'; targetCtx.shadowBlur = 8;
-    targetCtx.strokeStyle = '#e0f7fa'; targetCtx.lineWidth = 3;
+    targetCtx.shadowColor = '#00e5ff'; targetCtx.shadowBlur = 14;
+    targetCtx.strokeStyle = '#ffffff'; targetCtx.lineWidth = 3.5;
     targetCtx.beginPath(); targetCtx.moveTo(-14, 0); targetCtx.lineTo(24, 0); targetCtx.stroke();
     targetCtx.fillStyle = '#00e5ff';
-    targetCtx.beginPath(); targetCtx.moveTo(32, 0); targetCtx.lineTo(20, -5); targetCtx.lineTo(20, 5); targetCtx.closePath(); targetCtx.fill();
-    targetCtx.fillStyle = '#d500f9';
-    targetCtx.beginPath(); targetCtx.moveTo(-22, 0); targetCtx.lineTo(-12, -4); targetCtx.lineTo(-12, 4); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.moveTo(34, 0); targetCtx.lineTo(18, -6); targetCtx.lineTo(18, 6); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.fillStyle = '#e040fb';
+    targetCtx.beginPath(); targetCtx.moveTo(-24, 0); targetCtx.lineTo(-10, -5); targetCtx.lineTo(-10, 5); targetCtx.closePath(); targetCtx.fill();
   } else if (weaponId === 'lightchaser') {
-    // S級・ライトチェイサー（黄金の柄＋輝く光の刃）
-    targetCtx.shadowColor = isEvoMain ? '#ffd54f' : '#ff1744'; targetCtx.shadowBlur = 10;
+    targetCtx.shadowColor = isEvoMain ? '#ffd54f' : '#ff1744'; targetCtx.shadowBlur = 14;
     targetCtx.fillStyle = '#ffd54f';
-    targetCtx.fillRect(-4, -5, 4, 10); // ツバ
+    targetCtx.fillRect(-4, -5, 4, 10);
     targetCtx.fillStyle = isEvoMain ? '#fff59d' : '#ff8a80';
-    targetCtx.beginPath(); targetCtx.moveTo(0, -3); targetCtx.lineTo(26, 0); targetCtx.lineTo(0, 3); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.moveTo(0, -3.5); targetCtx.lineTo(28, 0); targetCtx.lineTo(0, 3.5); targetCtx.closePath(); targetCtx.fill();
   } else if (weaponId === 'chaos') {
-    // S級・混沌の剣（紫黒の魔剣）
-    targetCtx.shadowColor = '#e040fb'; targetCtx.shadowBlur = 8;
-    targetCtx.fillStyle = '#4a148c';
-    targetCtx.beginPath(); targetCtx.moveTo(0, -4); targetCtx.lineTo(25, -2); targetCtx.lineTo(29, 0); targetCtx.lineTo(25, 2); targetCtx.lineTo(0, 4); targetCtx.closePath(); targetCtx.fill();
-    targetCtx.strokeStyle = '#ea80fc'; targetCtx.lineWidth = 1.5; targetCtx.stroke();
+    targetCtx.shadowColor = '#e040fb'; targetCtx.shadowBlur = 14;
+    targetCtx.fillStyle = '#6a1b9a';
+    targetCtx.beginPath(); targetCtx.moveTo(0, -4.5); targetCtx.lineTo(26, -2.5); targetCtx.lineTo(31, 0); targetCtx.lineTo(26, 2.5); targetCtx.lineTo(0, 4.5); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.strokeStyle = '#ea80fc'; targetCtx.lineWidth = 2; targetCtx.stroke();
   } else if (weaponId === 'katana') {
-    // カタナ（反りのある日本刀＋金ツバ）
     targetCtx.fillStyle = '#ffb300';
     targetCtx.fillRect(-2, -4, 3, 8);
-    targetCtx.strokeStyle = isEvoMain ? '#ff1744' : '#eceff1'; targetCtx.lineWidth = 3;
-    targetCtx.beginPath(); targetCtx.moveTo(1, 0); targetCtx.quadraticCurveTo(14, -3, 26, -5); targetCtx.stroke();
+    targetCtx.strokeStyle = isEvoMain ? '#ff1744' : '#ffffff'; targetCtx.lineWidth = 3.5;
+    targetCtx.beginPath(); targetCtx.moveTo(1, 0); targetCtx.quadraticCurveTo(14, -3, 27, -5); targetCtx.stroke();
   } else if (weaponId === 'kunai') {
-    // クナイ（リング付き忍者クナイ）
     targetCtx.strokeStyle = '#b0bec5'; targetCtx.lineWidth = 2;
     targetCtx.beginPath(); targetCtx.arc(-5, 0, 3, 0, Math.PI * 2); targetCtx.stroke();
-    targetCtx.fillStyle = isEvoMain ? '#00e5ff' : '#cfd8dc';
-    targetCtx.beginPath(); targetCtx.moveTo(-1, 0); targetCtx.lineTo(6, -4); targetCtx.lineTo(18, 0); targetCtx.lineTo(6, 4); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.fillStyle = isEvoMain ? '#00e5ff' : '#eceff1';
+    targetCtx.beginPath(); targetCtx.moveTo(-1, 0); targetCtx.lineTo(6, -4); targetCtx.lineTo(19, 0); targetCtx.lineTo(6, 4); targetCtx.closePath(); targetCtx.fill();
   } else if (weaponId === 'voidgloves') {
-    // S級・破壊者の手甲（エネルギーナックル）
-    targetCtx.shadowColor = '#ff1744'; targetCtx.shadowBlur = 8;
-    targetCtx.fillStyle = '#d50000'; targetCtx.strokeStyle = '#ffd54f'; targetCtx.lineWidth = 1.5;
-    targetCtx.beginPath(); targetCtx.roundRect(-2, -6, 14, 12, 4); targetCtx.fill(); targetCtx.stroke();
+    targetCtx.shadowColor = '#ff1744'; targetCtx.shadowBlur = 14;
+    targetCtx.fillStyle = '#ff1744'; targetCtx.strokeStyle = '#ffd54f'; targetCtx.lineWidth = 2;
+    targetCtx.beginPath(); targetCtx.roundRect(-2, -6, 15, 13, 4); targetCtx.fill(); targetCtx.stroke();
   } else if (weaponId === 'bat') {
-    // 野球バット（トゲ付きルシール）
-    targetCtx.fillStyle = isEvoMain ? '#b71c1c' : '#8d6e63';
-    targetCtx.beginPath(); targetCtx.moveTo(-2, -2); targetCtx.lineTo(22, -4); targetCtx.lineTo(22, 4); targetCtx.lineTo(-2, 2); targetCtx.closePath(); targetCtx.fill();
+    targetCtx.fillStyle = isEvoMain ? '#d50000' : '#8d6e63';
+    targetCtx.beginPath(); targetCtx.moveTo(-2, -2); targetCtx.lineTo(23, -4.5); targetCtx.lineTo(23, 4.5); targetCtx.lineTo(-2, 2); targetCtx.closePath(); targetCtx.fill();
     if (isEvoMain) {
-      targetCtx.strokeStyle = '#e0e0e0'; targetCtx.lineWidth = 1.5;
+      targetCtx.strokeStyle = '#fff'; targetCtx.lineWidth = 1.5;
       targetCtx.beginPath(); targetCtx.moveTo(10, -4); targetCtx.lineTo(18, 4); targetCtx.moveTo(18, -4); targetCtx.lineTo(10, 4); targetCtx.stroke();
     }
   } else {
-    // 銃器・破壊の力
     targetCtx.rotate(facingDir === 1 ? 0.45 : -Math.PI - 0.45);
     targetCtx.fillStyle = weaponId === 'voidpower' ? '#4a148c' : '#37474f';
     targetCtx.fillRect(facingDir === 1 ? -2 : -18, -3, 20, 6);
     if (weaponId === 'voidpower') {
       targetCtx.fillStyle = '#00e5ff';
-      targetCtx.beginPath(); targetCtx.arc(facingDir === 1 ? 18 : -18, 0, 4, 0, Math.PI * 2); targetCtx.fill();
+      targetCtx.beginPath(); targetCtx.arc(facingDir === 1 ? 18 : -18, 0, 4.5, 0, Math.PI * 2); targetCtx.fill();
     }
   }
   targetCtx.restore();
@@ -143,6 +134,16 @@ function drawLobbyCharacters() {
 setInterval(drawLobbyCharacters, 40);
 
 function drawPlayer(x, y) {
+  // 必殺技バフ中の黄金オーラリング
+  if (player.ultActiveTimer > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, 26 + Math.sin(frameCount * 0.4) * 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
   const bob = Math.abs(Math.sin(player.walkCycle)) * 3;
   renderSurvivorSprite(ctx, x, y, 1.0, bob, player.facing, player.weaponId, evoState.mainWeapon);
 
@@ -175,21 +176,20 @@ function drawEnemy(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
 
-  // レーザー砲台メカの照準警告線
   if (e.kind === 'laserBot' && e.chargeTimer > 40) {
-    ctx.strokeStyle = e.chargeTimer > 85 ? 'rgba(255, 23, 68, 0.9)' : 'rgba(255, 23, 68, 0.35)';
-    ctx.lineWidth = e.chargeTimer > 85 ? 8 : 2;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(e.aimAngle) * 420, Math.sin(e.aimAngle) * 420); ctx.stroke();
+    ctx.strokeStyle = e.chargeTimer > 85 ? 'rgba(255, 23, 68, 0.95)' : 'rgba(255, 23, 68, 0.4)';
+    ctx.lineWidth = e.chargeTimer > 85 ? 10 : 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(e.aimAngle) * 450, Math.sin(e.aimAngle) * 450); ctx.stroke();
   }
 
   if (e.isElite) {
     ctx.strokeStyle = 'rgba(255, 215, 0, 0.95)';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.arc(0, 0, e.radius + 6 + Math.sin(frameCount * 0.2) * 2, 0, Math.PI * 2); ctx.stroke();
   }
 
   if (e.kind === 'bomber' && e.fuseTimer > 0) {
-    ctx.fillStyle = 'rgba(255, 23, 68, 0.3)';
+    ctx.fillStyle = 'rgba(255, 23, 68, 0.35)';
     ctx.beginPath(); ctx.arc(0, 0, 80, 0, Math.PI * 2); ctx.fill();
   }
 
@@ -226,11 +226,9 @@ function drawEnemy(e) {
     ctx.fillRect(dir * 9 - 3, -12, 6, 22);
     ctx.strokeRect(dir * 9 - 3, -12, 6, 22);
   } else if (e.kind === 'ninja') {
-    // 忍者の赤いマフラー＆刀
     ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(-dir * 8, -4); ctx.lineTo(-dir * 18, 2); ctx.stroke();
   } else if (e.kind === 'necro') {
-    // 死霊術師の魔導杖
     ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(dir * 10, 10); ctx.lineTo(dir * 12, -18); ctx.stroke();
     ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(dir * 12, -19, 3.5, 0, Math.PI * 2); ctx.fill();
@@ -261,8 +259,8 @@ function drawCrate(c) {
 function drawFieldItem(it) {
   ctx.save();
   ctx.translate(it.x, it.y + Math.sin(frameCount * 0.1) * 3);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
 
   ctx.font = '22px sans-serif';
   ctx.textAlign = 'center';
@@ -288,9 +286,9 @@ function drawOffscreenIndicators() {
 
       ctx.save();
       ctx.translate(ix, iy);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
       ctx.strokeStyle = it.type === 'chest' ? '#ffd54f' : '#00e5ff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       ctx.font = '16px sans-serif';
@@ -306,22 +304,23 @@ function draw() {
   if (gameState !== 'playing') return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // コンパクト正方形アリーナ用のカメラ追従
-  const camX = canvas.width / 2 - player.x * 0.75;
-  const camY = canvas.height / 2 - player.y * 0.75;
+  // カメラシェイク（画面揺れ）適用
+  const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2.2 : 0;
+  const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2.2 : 0;
+
+  const camX = canvas.width / 2 - player.x * 0.85 + shakeX;
+  const camY = canvas.height / 2 - player.y * 0.85 + shakeY;
 
   ctx.save();
   ctx.translate(camX, camY);
 
-  const stageBgColors = ['#151b22', '#231915', '#161c26', '#21141e'];
+  const stageBgColors = ['#10151c', '#1d1410', '#111622', '#1b0f18'];
   document.getElementById('game-container').style.background = stageBgColors[(selectedStage - 1) % stageBgColors.length];
 
-  // 正方形アリーナの外壁背景
-  ctx.fillStyle = '#090c10';
+  ctx.fillStyle = '#070a0e';
   ctx.fillRect(-ARENA_HALF - 300, -ARENA_HALF - 300, (ARENA_HALF + 300) * 2, (ARENA_HALF + 300) * 2);
 
-  // アリーナ床＆スタイリッシュなグリッド
-  ctx.fillStyle = '#1e281d';
+  ctx.fillStyle = '#1b241a';
   ctx.fillRect(-ARENA_HALF, -ARENA_HALF, ARENA_HALF * 2, ARENA_HALF * 2);
 
   ctx.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -334,28 +333,31 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(-ARENA_HALF, y); ctx.lineTo(ARENA_HALF, y); ctx.stroke();
   }
 
-  // 四方の赤いレーザー境界壁（ボス戦中はさらに強く発光）
+  // 四方の赤いレーザー境界壁（発光エフェクト）
+  ctx.save();
+  ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 15;
   ctx.strokeStyle = bossArena ? '#ff1744' : '#ff5252';
   ctx.lineWidth = bossArena ? 8 : 5;
   ctx.strokeRect(-ARENA_HALF, -ARENA_HALF, ARENA_HALF * 2, ARENA_HALF * 2);
+  ctx.restore();
 
   if (player.forceLv > 0) {
     const fRadius = evoState.forceField ? 125 : (65 + player.forceLv * 10);
-    ctx.fillStyle = evoState.forceField ? 'rgba(170, 0, 255, 0.18)' : 'rgba(0, 230, 118, 0.16)';
+    ctx.fillStyle = evoState.forceField ? 'rgba(170, 0, 255, 0.22)' : 'rgba(0, 230, 118, 0.18)';
     ctx.beginPath(); ctx.arc(player.x, player.y, fRadius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = evoState.forceField ? '#e040fb' : '#00e676'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = evoState.forceField ? '#e040fb' : '#00e676'; ctx.lineWidth = 2.5; ctx.stroke();
   }
 
   for (const fz of fireZones) {
-    ctx.fillStyle = fz.isEvo ? 'rgba(0, 229, 255, 0.28)' : 'rgba(255, 87, 34, 0.28)';
+    ctx.fillStyle = fz.isEvo ? 'rgba(0, 229, 255, 0.32)' : 'rgba(255, 87, 34, 0.32)';
     ctx.beginPath(); ctx.arc(fz.x, fz.y, fz.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = fz.isEvo ? '#00e5ff' : '#ff6f00'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = fz.isEvo ? '#00e5ff' : '#ff6f00'; ctx.lineWidth = 2.5; ctx.stroke();
   }
 
   for (const bh of blackHoles) {
-    ctx.fillStyle = bh.isEvo ? 'rgba(49, 27, 146, 0.7)' : 'rgba(18, 18, 28, 0.75)';
+    ctx.fillStyle = bh.isEvo ? 'rgba(49, 27, 146, 0.78)' : 'rgba(18, 18, 28, 0.8)';
     ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = bh.isEvo ? '#ff1744' : '#b388ff'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = bh.isEvo ? '#ff1744' : '#b388ff'; ctx.lineWidth = 4; ctx.stroke();
     ctx.fillStyle = '#000';
     ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.radius * 0.35, 0, Math.PI * 2); ctx.fill();
   }
@@ -378,6 +380,18 @@ function draw() {
 
   drawPlayer(player.x, player.y);
 
+  // ここから下は加算合成（lighter）でド派手に光らせるエフェクト群！
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 火花・破片パーティクル描画
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1.0;
+
   if (player.guardianCount > 0) {
     const orbitRadius = evoState.guardian ? 80 : 66;
     for (let g = 0; g < player.guardianCount; g++) {
@@ -386,18 +400,17 @@ function draw() {
       const gy = player.y + Math.sin(a) * orbitRadius;
       ctx.save();
       ctx.translate(gx, gy);
-      ctx.rotate(frameCount * 0.25);
+      ctx.rotate(frameCount * 0.3);
       ctx.fillStyle = evoState.guardian ? '#ff1744' : '#00e5ff';
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      const r = evoState.guardian ? 15 : 11;
+      const r = evoState.guardian ? 16 : 12;
       ctx.beginPath();
       for (let p = 0; p < 8; p++) {
         const ang = (Math.PI * 2 / 8) * p;
-        const rad = p % 2 === 0 ? r : r * 0.5;
+        const rad = p % 2 === 0 ? r : r * 0.45;
         if (p === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
         else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
       }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
   }
@@ -406,36 +419,39 @@ function draw() {
     ctx.save();
     ctx.translate(d.x, d.y);
     ctx.rotate(Math.atan2(d.vy, d.vx));
-    ctx.fillStyle = d.isEvo ? '#ff1744' : '#cfd8dc';
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -7); ctx.lineTo(-6, 0); ctx.lineTo(-10, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 長い光の尾（トレイル）
+    ctx.fillStyle = d.isEvo ? 'rgba(255, 23, 68, 0.5)' : 'rgba(0, 229, 255, 0.4)';
+    ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-36, 0); ctx.lineTo(-6, 5); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = d.isEvo ? '#ff5252' : '#80d8ff';
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -7); ctx.lineTo(-6, 0); ctx.lineTo(-10, 7); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
   for (const sb of soccerBalls) {
-    ctx.fillStyle = sb.isEvo ? '#aa00ff' : '#ffffff';
-    ctx.strokeStyle = sb.isEvo ? '#ea80fc' : '#000000'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = sb.isEvo ? '#d500f9' : '#80d8ff';
+    ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.radius + 2, 0, Math.PI * 2); ctx.fill();
   }
 
   for (const sl of slashes) {
     if (sl.isLightning) {
-      ctx.strokeStyle = evoState.lightning ? '#00e5ff' : '#ffea00'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(sl.x - 10, sl.y - 180); ctx.lineTo(sl.x + 8, sl.y - 90); ctx.lineTo(sl.x, sl.y); ctx.stroke();
+      ctx.strokeStyle = evoState.lightning ? '#00e5ff' : '#ffea00'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(sl.x - 12, sl.y - 190); ctx.lineTo(sl.x + 10, sl.y - 95); ctx.lineTo(sl.x, sl.y); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sl.x - 12, sl.y - 190); ctx.lineTo(sl.x + 10, sl.y - 95); ctx.lineTo(sl.x, sl.y); ctx.stroke();
     } else if (sl.isShockwave) {
-      ctx.strokeStyle = 'rgba(255, 82, 82, 0.85)'; ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255, 82, 82, 0.9)'; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.radius * (1 - sl.life / sl.maxLife), 0, Math.PI * 2); ctx.stroke();
     } else {
       ctx.save();
       ctx.translate(sl.x, sl.y);
       ctx.rotate(sl.angle);
-      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.35)' : (sl.color || 'rgba(255, 255, 255, 0.45)');
+      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.45)' : (sl.color || 'rgba(128, 216, 255, 0.5)');
       ctx.beginPath();
       if (sl.isFullCircle) ctx.arc(0, 0, sl.radius, 0, Math.PI * 2);
       else { ctx.moveTo(0, 0); ctx.arc(0, 0, sl.radius, -1.0, 1.0); ctx.closePath(); }
       ctx.fill();
-      // 斬撃の縁を白く光らせるエフェクト
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
       ctx.beginPath();
       if (sl.isFullCircle) ctx.arc(0, 0, sl.radius, 0, Math.PI * 2);
       else ctx.arc(0, 0, sl.radius, -0.95, 0.95);
@@ -444,10 +460,10 @@ function draw() {
     }
   }
 
-  // カッコいい弾丸・クナイ・双槍・剣気波描画
   for (const b of bullets) {
     if (b.isEmoji) {
       ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
       ctx.translate(b.x, b.y);
       ctx.rotate(frameCount * 0.25);
       ctx.font = `${b.radius * 2}px sans-serif`;
@@ -458,51 +474,73 @@ function draw() {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.atan2(b.vy, b.vx));
+      // 残像トレイル
       ctx.fillStyle = b.color;
-      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-4, -4); ctx.lineTo(-10, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-24, -3); ctx.lineTo(-24, 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-4, -4); ctx.lineTo(-10, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if (b.isLance) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
-      ctx.shadowColor = b.color; ctx.shadowBlur = 10;
       ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(-45, -6); ctx.lineTo(-45, 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath(); targetCtxLance(ctx); ctx.fill();
       ctx.restore();
     } else if (b.isWave) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
-      ctx.shadowColor = b.color; ctx.shadowBlur = 8;
-      ctx.strokeStyle = b.color; ctx.lineWidth = 7;
+      ctx.strokeStyle = b.color; ctx.lineWidth = 9;
       ctx.beginPath(); ctx.arc(-8, 0, b.radius, -1.1, 1.1); ctx.stroke();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(-6, 0, b.radius - 2, -0.9, 0.9); ctx.stroke();
       ctx.restore();
     } else {
-      ctx.fillStyle = b.color; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 弾丸にも光の尾をつける
+      ctx.strokeStyle = b.color; ctx.lineWidth = b.radius * 1.4;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 2.2, b.y - b.vy * 2.2); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius * 0.7, 0, Math.PI * 2); ctx.fill();
     }
   }
+  ctx.restore(); // lighter合成終了
 
   for (const eb of enemyBullets) {
     ctx.fillStyle = '#e040fb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
-  ctx.font = 'bold 15px sans-serif';
+  // ダメージ＆クリティカルテキスト描画
   ctx.textAlign = 'center';
   for (const ft of floatingTexts) {
-    ctx.fillStyle = '#000'; ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.font = ft.isCrit ? '900 21px sans-serif' : 'bold 15px sans-serif';
+    ctx.fillStyle = '#000'; ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
     ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
   }
 
   ctx.restore();
 
+  // 連続キルコンボカウンター表示（画面右上）
+  if (comboCount >= 5 && comboTimer > 0) {
+    ctx.save();
+    const scale = Math.min(1.4, 1 + (comboCount / 150));
+    ctx.translate(canvas.width - 75, 92);
+    ctx.scale(scale, scale);
+    ctx.font = '900 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000'; ctx.fillText(`${comboCount} COMBO!`, 2, 2);
+    ctx.fillStyle = comboCount >= 50 ? '#ff1744' : '#ffd54f';
+    ctx.fillText(`${comboCount} COMBO!`, 0, 0);
+    ctx.restore();
+  }
+
   drawOffscreenIndicators();
 
   if (screenFlash > 0) {
-    ctx.fillStyle = `rgba(255, 255, 255, ${screenFlash * 0.08})`;
+    ctx.fillStyle = `rgba(255, 255, 255, ${screenFlash * 0.09})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
