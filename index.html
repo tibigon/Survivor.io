@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Mini Survivor GRAND</title>
+  <title>Mini Survivor Ver.2.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,16 +18,19 @@
         <div class="gem-box">💎 <span id="ui-gems">500</span></div>
         <div class="coin-box">🪙 <span id="ui-coins">500</span></div>
       </div>
-      <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <span style="font-size:10px; color:#ffd54f; font-weight:bold;">Ver.2.0</span>
+        <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
+      </div>
     </div>
 
     <!-- タブ1：ショップ -->
     <div id="tab-shop" class="lobby-tab" style="display:none;">
       <div class="tab-header">🛒 サプライショップ</div>
       <div class="shop-card">
-        <div style="font-size:56px;">🧰</div>
-        <div style="font-weight:900; font-size:18px; color:#ffd54f;">S級軍需品クレート</div>
-        <div style="font-size:11px; color:#cfd8dc; margin:4px 0 10px;">武器・防具6部位・ペットが出現！[S級] 8% / [A級] 32% / [B級] 60%</div>
+        <div style="font-size:52px;">🧰</div>
+        <div style="font-weight:900; font-size:17px; color:#ffd54f;">SS級・神鋳軍需品クレート</div>
+        <div style="font-size:11px; color:#cfd8dc; margin:4px 0 10px;">SS双槍・S級装備・パンダ拳法家が出現！[SS/S級] 10% / [A級] 35%</div>
         <div style="display:flex; gap:8px; width:100%;">
           <button class="btn-3d btn-gacha1" onclick="pullCrate(1)">1回開封<br>💎 100</button>
           <button class="btn-3d btn-gacha10" onclick="pullCrate(10)">10連開封<br>💎 900</button>
@@ -36,15 +39,16 @@
       <div id="gacha-log" class="gacha-log-box">ここにガチャ結果が表示されます</div>
     </div>
 
-    <!-- タブ2：装備・合成・ペット・キャラ -->
+    <!-- タブ2：装備・強化・合成・図鑑・キャラ -->
     <div id="tab-equip" class="lobby-tab" style="display:none;">
       <div class="sub-tabs">
-        <button class="sub-tab-btn active" onclick="switchEquipSub('gear', this)">🎒 装備6部位</button>
+        <button class="sub-tab-btn active" onclick="switchEquipSub('gear', this)">🎒 装備</button>
         <button class="sub-tab-btn" onclick="switchEquipSub('merge', this)">⚒️ 合成</button>
-        <button class="sub-tab-btn" onclick="switchEquipSub('pet', this)">🐾 ペット・キャラ</button>
+        <button class="sub-tab-btn" onclick="switchEquipSub('pet', this)">🐾 キャラ</button>
+        <button class="sub-tab-btn" onclick="switchEquipSub('dex', this)">📖 図鑑</button>
       </div>
 
-      <!-- サブ：装備6部位 -->
+      <!-- サブ1：装備6部位＆コインレベル強化 -->
       <div id="sub-gear" class="equip-sub-view">
         <div class="gear-paperdoll">
           <div class="gear-col">
@@ -53,8 +57,9 @@
             <div class="gear-slot" id="slot-gloves" onclick="selectGearSlot('gloves')">🧤</div>
           </div>
           <div class="char-preview-box">
-            <canvas id="equipCharCanvas" width="120" height="110" style="margin:0 auto; display:block;"></canvas>
+            <canvas id="equipCharCanvas" width="120" height="100" style="margin:0 auto; display:block;"></canvas>
             <div class="total-stats-pill" id="total-power-text">ATK: 100 / HP: 120</div>
+            <button class="btn-3d btn-upgrade-all" id="btn-upgrade-gear" onclick="upgradeEquippedGears()">⬆️ 装備一括強化 (🪙100)</button>
           </div>
           <div class="gear-col">
             <div class="gear-slot" id="slot-armor" onclick="selectGearSlot('armor')">🦺</div>
@@ -62,11 +67,11 @@
             <div class="gear-slot" id="slot-boots" onclick="selectGearSlot('boots')">👢</div>
           </div>
         </div>
-        <div class="inv-scroll-label">所持バッグ（タップで装備）</div>
+        <div class="inv-scroll-label">所持バッグ（タップで装備 / 部位タップで絞り込み）</div>
         <div class="bag-grid" id="gear-bag-grid"></div>
       </div>
 
-      <!-- サブ：グレード合成 -->
+      <!-- サブ2：グレード合成 -->
       <div id="sub-merge" class="equip-sub-view" style="display:none;">
         <div style="font-size:12px; color:#ffd54f; text-align:center; margin-bottom:6px;">
           同じ装備・同じグレードを<b>3つ</b>集めると次のランクへ進化！<br>(白 → 緑 → 青 → 紫 → 金 → 赤)
@@ -74,12 +79,18 @@
         <div class="bag-grid" id="merge-list-grid" style="max-height:380px;"></div>
       </div>
 
-      <!-- サブ：ペット＆サバイバー選択 -->
+      <!-- サブ3：ペット＆サバイバー選択 -->
       <div id="sub-pet" class="equip-sub-view" style="display:none;">
-        <div class="inv-scroll-label">操作サバイバー選択</div>
+        <div class="inv-scroll-label">操作サバイバー選択（マスター・ヤン新登場！）</div>
         <div class="char-select-row" id="char-select-row"></div>
         <div class="inv-scroll-label" style="margin-top:10px;">相棒ペット選択（バトルで自動共闘）</div>
         <div class="char-select-row" id="pet-select-row"></div>
+      </div>
+
+      <!-- サブ4：装備図鑑ボーナス -->
+      <div id="sub-dex" class="equip-sub-view" style="display:none;">
+        <div class="dex-banner" id="dex-bonus-text">図鑑解放ボーナス：ATK +0% / HP +0%</div>
+        <div class="bag-grid" id="dex-list-grid" style="max-height:360px;"></div>
       </div>
     </div>
 
@@ -100,7 +111,6 @@
           </div>
           <button class="nav-arrow" onclick="changeStage(1)">▶</button>
         </div>
-        <!-- ロビー待機キャラ表示キャンバス -->
         <canvas id="lobbyCharCanvas" width="160" height="115" style="margin:6px auto 0; display:block;"></canvas>
       </div>
 
@@ -124,7 +134,7 @@
           <span class="t-cost" id="t-atk-cost">🪙 100</span>
         </button>
         <button class="talent-row-btn" onclick="upgradeTalent('hp')">
-          <span>❤️ 最大HP強化 Lv.<span id="t-hp-lv">1</span><br><small>初期最大HP +30</small></span>
+          <span>❤️ 最大HP強化 Lv.<span id="t-hp-lv">1</span><br><small>初期最大HP +35</small></span>
           <span class="t-cost" id="t-hp-cost">🪙 100</span>
         </button>
         <button class="talent-row-btn" onclick="upgradeTalent('spd')">
@@ -168,7 +178,7 @@
     <div id="xp-bar-bg"><div id="xp-bar"></div></div>
     <div id="stats">
       <span class="badge lv-badge" id="lv-text">LV.1</span>
-      <span class="badge" id="time-text">00:00 / 01:30</span>
+      <span class="badge" id="time-text">00:00 / 03:00</span>
       <span class="badge kill-badge" id="kill-text">💀 0</span>
       <span class="badge coin-badge" id="battle-coin-text">🪙 0</span>
       <button id="pause-btn" onclick="openPauseModal()">⏸</button>
@@ -225,4 +235,3 @@
 <script src="game.js"></script>
 </body>
 </html>
-
