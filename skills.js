@@ -124,8 +124,14 @@ function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
     return true;
   });
 
-  const shuffled = [...available].sort(() => 0.5 - Math.random());
-  while (choices.length < 3 && shuffled.length > 0) choices.push(shuffled.shift());
+  // 所持中のスキルを優先して出やすくする重み付けソート
+  const weighted = [...available].sort((a, b) => {
+    const scoreA = (skillState[a.id] > 0 ? 0.55 : 0) + Math.random();
+    const scoreB = (skillState[b.id] > 0 ? 0.55 : 0) + Math.random();
+    return scoreB - scoreA;
+  });
+
+  while (choices.length < 3 && weighted.length > 0) choices.push(weighted.shift());
 
   if (choices.length === 0) {
     choices.push({ id: 'heal', cat: 'passive', title: 'お肉大盛り', icon: '🍖', desc: 'HPを全回復する', apply: () => player.hp = player.maxHp });
