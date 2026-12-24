@@ -90,11 +90,10 @@ function startBGM() {
   }, 220);
 }
 
-// 2. 装備マスターデータ（全6部位＋S級装備）
+// 2. 装備・キャラ・ペットマスターデータ
 const GRADE_NAMES = ['白(ノーマル)', '緑(グッド)', '青(ベター)', '紫(エクセレント)', '金(エピック)', '赤(レジェンド)'];
 
 const GEAR_MASTER = {
-  // 武器
   kunai: { id: 'kunai', slot: 'weapon', name: 'クナイ', tier: 'B', icon: '🗡️', baseAtk: 25, baseHp: 0, evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll', cooldown: 32, dmg: 18 },
   katana: { id: 'katana', slot: 'weapon', name: 'カタナ', tier: 'B', icon: '🔪', baseAtk: 28, baseHp: 0, evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor', cooldown: 40, dmg: 26 },
   shotgun: { id: 'shotgun', slot: 'weapon', name: 'ショットガン', tier: 'A', icon: '🔫', baseAtk: 35, baseHp: 0, evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might', cooldown: 56, dmg: 15 },
@@ -104,69 +103,110 @@ const GEAR_MASTER = {
   voidpower: { id: 'voidpower', slot: 'weapon', name: '破壊の力', tier: 'S', icon: '🕳️', baseAtk: 65, baseHp: 0, evoName: '暗黒の星', evoIcon: '🌌', evoPair: 'exoBracer', cooldown: 68, dmg: 24 },
   chaos: { id: 'chaos', slot: 'weapon', name: '混沌の剣', tier: 'S', icon: '🔱', baseAtk: 62, baseHp: 0, evoName: '魂の裁決者', evoIcon: '👑', evoPair: 'magnet', cooldown: 28, dmg: 34 },
 
-  // ネックレス（攻撃UP）
   trendyCharm: { id: 'trendyCharm', slot: 'necklace', name: 'トレンディチャーム', tier: 'A', icon: '📿', baseAtk: 22, baseHp: 0 },
   eternalNecklace: { id: 'eternalNecklace', slot: 'necklace', name: 'エターナルネックレス', tier: 'S', icon: '💎', baseAtk: 45, baseHp: 0 },
 
-  // グローブ（攻撃UP）
   fingerlessGloves: { id: 'fingerlessGloves', slot: 'gloves', name: 'フィンガーレス', tier: 'A', icon: '🧤', baseAtk: 24, baseHp: 0 },
   eternalGloves: { id: 'eternalGloves', slot: 'gloves', name: 'エターナルグローブ', tier: 'S', icon: '🥊', baseAtk: 48, baseHp: 0 },
 
-  // アーマー（HPUP・紫以上で復活効果）
   metalSuit: { id: 'metalSuit', slot: 'armor', name: 'メタルスーツ', tier: 'A', icon: '🦺', baseAtk: 0, baseHp: 80 },
   eternalSuit: { id: 'eternalSuit', slot: 'armor', name: 'エターナルバトルスーツ', tier: 'S', icon: '🛡️', baseAtk: 0, baseHp: 160, revive: true },
 
-  // ベルト（HPUP）
   stylishBelt: { id: 'stylishBelt', slot: 'belt', name: 'スタイリッシュベルト', tier: 'A', icon: '🎗️', baseAtk: 0, baseHp: 60 },
   twistingBelt: { id: 'twistingBelt', slot: 'belt', name: '混沌のベルト', tier: 'S', icon: '🌀', baseAtk: 15, baseHp: 120 },
 
-  // ブーツ（HP・移動速度UP）
   lightRunners: { id: 'lightRunners', slot: 'boots', name: 'ライトランナー', tier: 'A', icon: '👢', baseAtk: 0, baseHp: 65, spdBonus: 0.1 },
   voidTreads: { id: 'voidTreads', slot: 'boots', name: '破壊者フットアーマー', tier: 'S', icon: '🥾', baseAtk: 10, baseHp: 130, spdBonus: 0.18 }
 };
 
-// 操作サバイバー3種
 const SURVIVORS = {
-  common: { id: 'common', name: 'コモン', icon: '🧑', capColor: '#e53935', desc: 'バランス型サバイバー（全ダメージ+5%）', atkMult: 1.05, spdMult: 1.0 },
-  tsukuyomi: { id: 'tsukuyomi', name: 'ツキヨミ', icon: '🥷', capColor: '#7b1fa2', desc: '剣術の達人（攻撃力+15%・移動速度+8%）', atkMult: 1.15, spdMult: 1.08 },
-  king: { id: 'king', name: 'キング', icon: '🤠', capColor: '#ff8f00', desc: '歴戦の傭兵（会心ダメージ・攻撃力+22%）', atkMult: 1.22, spdMult: 1.04 }
+  common: { id: 'common', name: 'コモン', icon: '🧑', capColor: '#e53935', bodyColor: '#1e88e5', desc: 'バランス型サバイバー（全ダメージ+5%）', atkMult: 1.05, spdMult: 1.0 },
+  tsukuyomi: { id: 'tsukuyomi', name: 'ツキヨミ', icon: '🥷', capColor: '#7b1fa2', bodyColor: '#4a148c', desc: '剣術の達人（攻撃力+15%・移動速度+8%）', atkMult: 1.15, spdMult: 1.08 },
+  king: { id: 'king', name: 'キング', icon: '🤠', capColor: '#ff8f00', bodyColor: '#e65100', desc: '歴戦の傭兵（会心ダメージ・攻撃力+22%）', atkMult: 1.22, spdMult: 1.04 }
 };
 
-// 相棒ペット3種
 const PETS = {
   dog: { id: 'dog', name: 'レックス(犬)', icon: '🐕', desc: '近くの敵に噛みついて素早く攻撃！', cooldown: 40, dmg: 18 },
   frog: { id: 'frog', name: 'クロちゃん(蛙)', icon: '🐸', desc: '貫通する毒の泡を吐き出して援護！', cooldown: 55, dmg: 24 },
   eagle: { id: 'eagle', name: 'ムーリカ(鷹)', icon: '🦅', desc: '高速の羽根手裏剣を連射する最強ペット！', cooldown: 32, dmg: 28 }
 };
-// 3. セーブデータ初期化＆管理
-let saveData = JSON.parse(localStorage.getItem('miniSurvivorGrandSave')) || {
-  gems: 500,
-  coins: 500,
-  maxStage: 1,
-  lastPatrolTime: Date.now(),
-  selectedSurvivor: 'common',
-  unlockedSurvivors: ['common'],
-  selectedPet: 'dog',
-  unlockedPets: ['dog'],
-  talents: { atk: 1, hp: 1, spd: 1, heal: 1 },
-  bag: [
-    { uid: 1, masterId: 'kunai', grade: 0 },
-    { uid: 2, masterId: 'metalSuit', grade: 0 }
-  ],
-  equipped: {
-    weapon: 1, necklace: null, gloves: null, armor: 2, belt: null, boots: null
-  },
-  nextUid: 3
-};
 
+// 3. 永続セーブデータ（過去バージョンのデータも自動引き継ぎ・統合）
+const SAVE_KEY = 'miniSurvivorMasterSave';
+
+function loadAndMigrateSaveData() {
+  const defaultSave = {
+    gems: 500,
+    coins: 500,
+    maxStage: 1,
+    lastPatrolTime: Date.now(),
+    selectedSurvivor: 'common',
+    unlockedSurvivors: ['common'],
+    selectedPet: 'dog',
+    unlockedPets: ['dog'],
+    talents: { atk: 1, hp: 1, spd: 1, heal: 1 },
+    bag: [
+      { uid: 1, masterId: 'kunai', grade: 0 },
+      { uid: 2, masterId: 'metalSuit', grade: 0 }
+    ],
+    equipped: {
+      weapon: 1, necklace: null, gloves: null, armor: 2, belt: null, boots: null
+    },
+    nextUid: 3,
+    migratedOldKeys: []
+  };
+
+  let current = JSON.parse(localStorage.getItem(SAVE_KEY)) || defaultSave;
+  if (!current.migratedOldKeys) current.migratedOldKeys = [];
+
+  // 過去バージョンのキーが残っていれば一度だけデータを引き継ぐ
+  const oldKeys = ['miniSurvivorSave', 'miniSurvivorEvolveSave', 'miniSurvivorGrandSave'];
+  oldKeys.forEach(oldKey => {
+    if (current.migratedOldKeys.includes(oldKey)) return;
+    const raw = localStorage.getItem(oldKey);
+    if (!raw) return;
+    try {
+      const old = JSON.parse(raw);
+      if (old.gems) current.gems += old.gems;
+      if (old.coins) current.coins += old.coins;
+      if (old.maxStage && old.maxStage > current.maxStage) current.maxStage = old.maxStage;
+      if (old.talents) {
+        current.talents.atk = Math.max(current.talents.atk, old.talents.atk || 1);
+        current.talents.hp = Math.max(current.talents.hp, old.talents.hp || 1);
+        current.talents.spd = Math.max(current.talents.spd, old.talents.spd || 1);
+      }
+      if (Array.isArray(old.unlockedWeapons)) {
+        old.unlockedWeapons.forEach(wId => {
+          if (GEAR_MASTER[wId] && !current.bag.some(b => b.masterId === wId)) {
+            const uid = current.nextUid++;
+            current.bag.push({ uid, masterId: wId, grade: GEAR_MASTER[wId].tier === 'S' ? 2 : 1 });
+            if (old.equippedWeapon === wId) current.equipped.weapon = uid;
+          }
+        });
+      }
+      if (Array.isArray(old.bag)) {
+        old.bag.forEach(item => {
+          if (GEAR_MASTER[item.masterId]) {
+            current.bag.push({ uid: current.nextUid++, masterId: item.masterId, grade: item.grade || 0 });
+          }
+        });
+      }
+      current.migratedOldKeys.push(oldKey);
+    } catch (e) {}
+  });
+
+  localStorage.setItem(SAVE_KEY, JSON.stringify(current));
+  return current;
+}
+
+let saveData = loadAndMigrateSaveData();
 let selectedStage = saveData.maxStage;
 let activeGearFilter = null;
 
 function saveGame() {
-  localStorage.setItem('miniSurvivorGrandSave', JSON.stringify(saveData));
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
   updateLobbyUI();
 }
-
 // 装備による合計ステータス計算
 function getPlayerTotalStats() {
   let totalAtk = 50 + (saveData.talents.atk - 1) * 15;
@@ -196,7 +236,6 @@ function getPlayerTotalStats() {
   return { totalAtk, totalHp, spdMult, hasRevive, weaponMaster };
 }
 
-// ロビー下部タブ切り替え
 function switchLobbyTab(tabName, btnEl) {
   document.querySelectorAll('.lobby-tab').forEach(el => el.style.display = 'none');
   document.getElementById(`tab-${tabName}`).style.display = 'flex';
@@ -227,7 +266,6 @@ function equipGear(uid) {
   saveGame();
 }
 
-// グレード合成（同じ装備・同じグレード3つで次ランクへ）
 function mergeGear(masterId, grade) {
   const matches = saveData.bag.filter(i => i.masterId === masterId && i.grade === grade);
   if (matches.length < 3 || grade >= 5) return;
@@ -244,11 +282,10 @@ function mergeGear(masterId, grade) {
   saveGame();
 }
 
-// パトロール放置報酬
 function getPatrolReward() {
   const elapsedMs = Date.now() - saveData.lastPatrolTime;
-  const mins = Math.min(1440, Math.floor(elapsedMs / 60000)); // 最大24時間分
-  const effectiveMins = Math.max(1, mins); // 最低1分分は受け取れるように
+  const mins = Math.min(1440, Math.floor(elapsedMs / 60000));
+  const effectiveMins = Math.max(1, mins);
   const coins = effectiveMins * (15 + saveData.maxStage * 8);
   const gems = Math.floor(effectiveMins / 5) * 5 + 10;
   return { mins, coins, gems };
@@ -264,7 +301,6 @@ function claimPatrol() {
   alert(`🚓 パトロール報酬を受け取りました！\n🪙 コイン +${reward.coins}\n💎 ジェム +${reward.gems}`);
 }
 
-// タレント強化
 function getTalentCost(type) {
   return saveData.talents[type] * 100;
 }
@@ -278,7 +314,6 @@ function upgradeTalent(type) {
   saveGame();
 }
 
-// 1回 / 10連サプライクレートガチャ
 function pullCrate(times) {
   const cost = times === 10 ? 900 : 100;
   if (saveData.gems < cost) {
@@ -297,7 +332,6 @@ function pullCrate(times) {
 
   for (let t = 0; t < times; t++) {
     const r = Math.random();
-    // 10%でペットかサバイバー解放抽選
     if (r < 0.12) {
       const lockedSurvs = Object.keys(SURVIVORS).filter(id => !saveData.unlockedSurvivors.includes(id));
       const lockedPets = Object.keys(PETS).filter(id => !saveData.unlockedPets.includes(id));
@@ -305,7 +339,7 @@ function pullCrate(times) {
         const sId = lockedSurvs[0];
         saveData.unlockedSurvivors.push(sId);
         saveData.selectedSurvivor = sId;
-        logHtml += `<span style="color:#ff1744;">★キャラ解放！ ${SURVIVORS[sId].icon} ${SURVIVORS[sId].name}</span><br>`;
+        logHtml += `<span style="color:#ff1744;">★キャラ解放！ ${SURVIVORS[sId].name}</span><br>`;
         continue;
       } else if (lockedPets.length > 0) {
         const pId = lockedPets[0];
@@ -321,10 +355,10 @@ function pullCrate(times) {
     const gr = Math.random();
     if (gr < 0.08) {
       chosen = sGears[Math.floor(Math.random() * sGears.length)];
-      grade = 2; // S級は青グレード排出
+      grade = 2;
     } else if (gr < 0.40) {
       chosen = aGears[Math.floor(Math.random() * aGears.length)];
-      grade = 1; // A級は緑グレード排出
+      grade = 1;
     } else {
       chosen = bGears[Math.floor(Math.random() * bGears.length)];
       grade = 0;
@@ -345,7 +379,6 @@ function changeStage(delta) {
   playSE('hit');
 }
 
-// ロビーUI全体の描画更新
 function updateLobbyUI() {
   document.getElementById('ui-gems').innerText = saveData.gems;
   document.getElementById('ui-coins').innerText = saveData.coins;
@@ -353,17 +386,14 @@ function updateLobbyUI() {
   document.getElementById('selected-stage-text').innerText = selectedStage;
   document.getElementById('stage-reward-text').innerText = `クリア報酬: 💎${100 + selectedStage * 50} / 🪙${150 + selectedStage * 100}`;
 
-  // パトロール表示
   const pRev = getPatrolReward();
   document.getElementById('patrol-status-text').innerText = `蓄積(${pRev.mins}分): 🪙${pRev.coins} / 💎${pRev.gems}`;
 
-  // タレント表示
   ['atk', 'hp', 'spd', 'heal'].forEach(t => {
     document.getElementById(`t-${t}-lv`).innerText = saveData.talents[t];
     document.getElementById(`t-${t}-cost`).innerText = `🪙 ${getTalentCost(t)}`;
   });
 
-  // 6部位装備スロット表示
   const defaultIcons = { weapon: '🗡️', necklace: '📿', gloves: '🧤', armor: '🦺', belt: '🎗️', boots: '👢' };
   Object.keys(defaultIcons).forEach(slot => {
     const el = document.getElementById(`slot-${slot}`);
@@ -373,22 +403,17 @@ function updateLobbyUI() {
       const m = GEAR_MASTER[item.masterId];
       el.innerText = m.icon;
       el.className = `gear-slot grade-${item.grade}`;
+      el.style.opacity = '1';
     } else {
       el.innerText = defaultIcons[slot];
       el.className = 'gear-slot';
       el.style.opacity = '0.4';
     }
-    if (item) el.style.opacity = '1';
   });
 
   const stats = getPlayerTotalStats();
-  const surv = SURVIVORS[saveData.selectedSurvivor] || SURVIVORS.common;
-  const pet = PETS[saveData.selectedPet] || PETS.dog;
-  document.getElementById('preview-char-icon').innerText = surv.icon;
-  document.getElementById('preview-pet-icon').innerText = pet.icon;
   document.getElementById('total-power-text').innerText = `ATK: ${stats.totalAtk} / HP: ${stats.totalHp}`;
 
-  // バッグ一覧表示
   const bagGrid = document.getElementById('gear-bag-grid');
   bagGrid.innerHTML = '';
   const filteredBag = activeGearFilter ? saveData.bag.filter(i => GEAR_MASTER[i.masterId].slot === activeGearFilter) : saveData.bag;
@@ -404,7 +429,6 @@ function updateLobbyUI() {
     bagGrid.appendChild(div);
   });
 
-  // 合成可能一覧表示
   const mergeGrid = document.getElementById('merge-list-grid');
   mergeGrid.innerHTML = '';
   const counts = {};
@@ -426,7 +450,6 @@ function updateLobbyUI() {
     mergeGrid.appendChild(div);
   });
 
-  // サバイバー＆ペット選択一覧
   const charRow = document.getElementById('char-select-row');
   charRow.innerHTML = '';
   Object.values(SURVIVORS).forEach(s => {
@@ -435,7 +458,7 @@ function updateLobbyUI() {
     const div = document.createElement('div');
     div.className = `select-card ${selected ? 'selected' : ''}`;
     div.style.opacity = unlocked ? '1' : '0.4';
-    div.innerHTML = `<div style="font-size:28px;">${unlocked ? s.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${s.name}</div>`;
+    div.innerHTML = `<div style="width:18px;height:18px;border-radius:50%;background:${s.capColor};margin:4px auto;border:2px solid #fff;"></div><div style="font-size:11px; font-weight:bold;">${unlocked ? s.name : '🔒未解放'}</div>`;
     if (unlocked) div.onclick = () => { saveData.selectedSurvivor = s.id; saveGame(); playSE('gem'); };
     charRow.appendChild(div);
   });
@@ -448,7 +471,7 @@ function updateLobbyUI() {
     const div = document.createElement('div');
     div.className = `select-card ${selected ? 'selected' : ''}`;
     div.style.opacity = unlocked ? '1' : '0.4';
-    div.innerHTML = `<div style="font-size:28px;">${unlocked ? p.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${p.name}</div>`;
+    div.innerHTML = `<div style="font-size:26px;">${unlocked ? p.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${p.name}</div>`;
     if (unlocked) div.onclick = () => { saveData.selectedPet = p.id; saveGame(); playSE('gem'); };
     petRow.appendChild(div);
   });
