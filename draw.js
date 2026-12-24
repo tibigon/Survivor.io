@@ -1,6 +1,5 @@
-// 描画処理専用ファイル（可愛いポップ絵柄キープ＋ロビー待機キャラ＋ペット＋画面端矢印）
+// 描画処理専用ファイル（Ver.2.0 パンダキャラ・ボス封鎖アリーナ・エリートオーラ・新武器対応）
 
-// 共通のサバイバーイラスト描画関数（バトル中とロビー待機画面の両方で使用）
 function renderSurvivorSprite(targetCtx, x, y, scale, bobOffset, facingDir, weaponId, isEvoMain) {
   targetCtx.save();
   targetCtx.translate(x, y);
@@ -12,27 +11,56 @@ function renderSurvivorSprite(targetCtx, x, y, scale, bobOffset, facingDir, weap
 
   targetCtx.translate(0, -bobOffset);
 
-  // 体（選んだキャラによってジャケット色変化）
   const surv = SURVIVORS[saveData.selectedSurvivor] || SURVIVORS.common;
+
+  // 体
   targetCtx.fillStyle = surv.bodyColor || '#1e88e5';
   targetCtx.strokeStyle = '#000'; targetCtx.lineWidth = 2;
   targetCtx.beginPath(); targetCtx.roundRect(-11, -4, 22, 18, 6); targetCtx.fill(); targetCtx.stroke();
 
-  // 頭
-  targetCtx.fillStyle = '#ffcc80';
-  targetCtx.beginPath(); targetCtx.arc(0, -10, 11, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+  if (surv.isPanda) {
+    // パンダ拳法家「マスター・ヤン」専用イラスト
+    targetCtx.fillStyle = '#111';
+    targetCtx.beginPath(); targetCtx.arc(-9, -19, 4.5, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(9, -19, 4.5, 0, Math.PI * 2); targetCtx.fill();
 
-  // ハチマキ＆キャップ
-  targetCtx.fillStyle = (['lightchaser', 'voidpower', 'chaos'].includes(weaponId) || isEvoMain) ? '#ff1744' : surv.capColor;
-  targetCtx.beginPath(); targetCtx.arc(0, -12, 11.5, Math.PI, 0); targetCtx.fill(); targetCtx.stroke();
-  targetCtx.fillRect(-12, -13, 24, 4);
+    // 白い頭
+    targetCtx.fillStyle = '#fff';
+    targetCtx.beginPath(); targetCtx.arc(0, -10, 11.5, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
 
-  // 目
-  targetCtx.fillStyle = '#000';
-  targetCtx.beginPath(); targetCtx.arc(facingDir * 4, -9, 2, 0, Math.PI * 2); targetCtx.fill();
+    // 黒い垂れ目模様
+    targetCtx.fillStyle = '#111';
+    targetCtx.beginPath(); targetCtx.ellipse(facingDir * 4 - 3, -9, 3, 2.2, -0.3, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.ellipse(facingDir * 4 + 4, -9, 3, 2.2, 0.3, 0, Math.PI * 2); targetCtx.fill();
+
+    // 赤い功夫ハチマキ
+    targetCtx.fillStyle = '#ff1744';
+    targetCtx.fillRect(-11.5, -15, 23, 3.5);
+  } else {
+    // 通常サバイバーイラスト
+    targetCtx.fillStyle = '#ffcc80';
+    targetCtx.beginPath(); targetCtx.arc(0, -10, 11, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+
+    targetCtx.fillStyle = (['lightchaser', 'voidpower', 'chaos', 'twinlance', 'voidgloves'].includes(weaponId) || isEvoMain) ? '#ff1744' : surv.capColor;
+    targetCtx.beginPath(); targetCtx.arc(0, -12, 11.5, Math.PI, 0); targetCtx.fill(); targetCtx.stroke();
+    targetCtx.fillRect(-12, -13, 24, 4);
+
+    targetCtx.fillStyle = '#000';
+    targetCtx.beginPath(); targetCtx.arc(facingDir * 4, -9, 2, 0, Math.PI * 2); targetCtx.fill();
+  }
 
   // 装備武器ビジュアル
-  if (['lightchaser', 'chaos', 'katana'].includes(weaponId)) {
+  if (weaponId === 'twinlance') {
+    // SS級・星滅の双槍（光の槍＆闇の槍）
+    targetCtx.strokeStyle = '#00e5ff'; targetCtx.lineWidth = 3.5;
+    targetCtx.beginPath(); targetCtx.moveTo(facingDir * 6, 8); targetCtx.lineTo(facingDir * 28, -16); targetCtx.stroke();
+    targetCtx.strokeStyle = '#d500f9'; targetCtx.lineWidth = 3.5;
+    targetCtx.beginPath(); targetCtx.moveTo(-facingDir * 6, 8); targetCtx.lineTo(-facingDir * 26, -14); targetCtx.stroke();
+  } else if (weaponId === 'voidgloves') {
+    // S級・破壊者の手甲
+    targetCtx.fillStyle = '#ff1744'; targetCtx.strokeStyle = '#ffd54f'; targetCtx.lineWidth = 1.5;
+    targetCtx.beginPath(); targetCtx.arc(facingDir * 13, 3, 6, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+  } else if (['lightchaser', 'chaos', 'katana'].includes(weaponId)) {
     targetCtx.strokeStyle = weaponId === 'chaos' ? '#e040fb' : (isEvoMain ? '#ffd54f' : '#ff1744');
     targetCtx.lineWidth = 4;
     targetCtx.beginPath(); targetCtx.moveTo(facingDir * 8, 6); targetCtx.lineTo(facingDir * 26, -14); targetCtx.stroke();
@@ -47,7 +75,6 @@ function renderSurvivorSprite(targetCtx, x, y, scale, bobOffset, facingDir, weap
   targetCtx.restore();
 }
 
-// ロビー待機画面＆装備画面のキャラクターアニメーション描画
 let lobbyAnimTick = 0;
 function drawLobbyCharacters() {
   lobbyAnimTick += 0.08;
@@ -56,39 +83,32 @@ function drawLobbyCharacters() {
   const weaponId = stats.weaponMaster.id;
   const petData = PETS[saveData.selectedPet] || PETS.dog;
 
-  // 1. バトルタブの待機キャンバス
   const lobbyCanvas = document.getElementById('lobbyCharCanvas');
   if (lobbyCanvas && lobbyCanvas.offsetParent !== null) {
     const lCtx = lobbyCanvas.getContext('2d');
     lCtx.clearRect(0, 0, lobbyCanvas.width, lobbyCanvas.height);
     renderSurvivorSprite(lCtx, 88, 62, 1.85, bob, 1, weaponId, false);
-
-    // 隣に相棒ペットを描画
     lCtx.font = '26px sans-serif';
     lCtx.textAlign = 'center';
     lCtx.fillText(petData.icon, 36, 86 - bob * 0.8);
   }
 
-  // 2. 装備タブのプレビューキャンバス
   const equipCanvas = document.getElementById('equipCharCanvas');
   if (equipCanvas && equipCanvas.offsetParent !== null) {
     const eCtx = equipCanvas.getContext('2d');
     eCtx.clearRect(0, 0, equipCanvas.width, equipCanvas.height);
-    renderSurvivorSprite(eCtx, 68, 58, 1.75, bob, 1, weaponId, false);
-
+    renderSurvivorSprite(eCtx, 68, 52, 1.65, bob, 1, weaponId, false);
     eCtx.font = '22px sans-serif';
     eCtx.textAlign = 'center';
-    eCtx.fillText(petData.icon, 24, 80 - bob * 0.8);
+    eCtx.fillText(petData.icon, 24, 74 - bob * 0.8);
   }
 }
 setInterval(drawLobbyCharacters, 40);
 
-// バトル中のプレイヤー描画
 function drawPlayer(x, y) {
   const bob = Math.abs(Math.sin(player.walkCycle)) * 3;
   renderSurvivorSprite(ctx, x, y, 1.0, bob, player.facing, player.weaponId, evoState.mainWeapon);
 
-  // ドローン描画
   ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
   if (evoState.destroyer) ctx.fillText('🤖', x, y - 34);
   else {
@@ -96,7 +116,6 @@ function drawPlayer(x, y) {
     if (player.droneBLv > 0) ctx.fillText('🛰️', x + 24, y - 28);
   }
 
-  // 相棒ペット描画
   if (petObj) {
     ctx.save();
     ctx.translate(petObj.x, petObj.y + Math.sin(frameCount * 0.15) * 2);
@@ -109,7 +128,6 @@ function drawPlayer(x, y) {
     ctx.restore();
   }
 
-  // HPバー（復活持ちは金枠）
   const hpW = 44;
   ctx.fillStyle = '#000'; ctx.fillRect(x - hpW/2, y + 22, hpW, 6);
   ctx.fillStyle = player.hasRevive ? '#ffd54f' : '#00e676';
@@ -119,6 +137,14 @@ function drawPlayer(x, y) {
 function drawEnemy(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
+
+  // エリート敵の金色オーラ
+  if (e.isElite) {
+    ctx.strokeStyle = 'rgba(255, 215, 0, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, e.radius + 6 + Math.sin(frameCount * 0.2) * 2, 0, Math.PI * 2); ctx.stroke();
+  }
+
   const scale = e.radius / 15;
   ctx.scale(scale, scale);
 
@@ -127,7 +153,8 @@ function drawEnemy(e) {
 
   let bodyColor = '#558b2f';
   let headColor = '#9ccc65';
-  if (e.kind === 'charger') { bodyColor = '#b71c1c'; headColor = '#ef5350'; }
+  if (e.isElite) { bodyColor = '#ff8f00'; headColor = '#ffe082'; }
+  else if (e.kind === 'charger') { bodyColor = '#b71c1c'; headColor = '#ef5350'; }
   else if (e.kind === 'spitter') { bodyColor = '#00695c'; headColor = '#4db6ac'; }
   else if (e.isBoss) { bodyColor = '#4a148c'; headColor = '#ce93d8'; }
 
@@ -231,6 +258,17 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(player.x - canvas.width / 2, y); ctx.lineTo(player.x + canvas.width / 2, y); ctx.stroke();
   }
 
+  // ボス戦の赤い封鎖レーザーアリーナ描画
+  if (bossArena) {
+    ctx.strokeStyle = 'rgba(255, 23, 68, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([18, 10]);
+    ctx.beginPath(); ctx.arc(bossArena.x, bossArena.y, bossArena.radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255, 23, 68, 0.06)';
+    ctx.beginPath(); ctx.arc(bossArena.x, bossArena.y, bossArena.radius, 0, Math.PI * 2); ctx.fill();
+  }
+
   if (player.forceLv > 0) {
     const fRadius = evoState.forceField ? 125 : (65 + player.forceLv * 10);
     ctx.fillStyle = evoState.forceField ? 'rgba(170, 0, 255, 0.18)' : 'rgba(0, 230, 118, 0.16)';
@@ -306,7 +344,7 @@ function draw() {
       ctx.save();
       ctx.translate(sl.x, sl.y);
       ctx.rotate(sl.angle);
-      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.35)' : 'rgba(255, 255, 255, 0.45)';
+      ctx.fillStyle = sl.isFullCircle ? 'rgba(255, 23, 68, 0.35)' : (sl.color || 'rgba(255, 255, 255, 0.45)');
       ctx.beginPath();
       if (sl.isFullCircle) ctx.arc(0, 0, sl.radius, 0, Math.PI * 2);
       else { ctx.moveTo(0, 0); ctx.arc(0, 0, sl.radius, -1.0, 1.0); ctx.closePath(); }
@@ -316,7 +354,22 @@ function draw() {
   }
 
   for (const b of bullets) {
-    if (b.isWave) {
+    if (b.isEmoji) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(frameCount * 0.25);
+      ctx.font = `${b.radius * 2}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.emoji, 0, 0);
+      ctx.restore();
+    } else if (b.isLance) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-16, -6); ctx.lineTo(-10, 0); ctx.lineTo(-16, 6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else if (b.isWave) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
