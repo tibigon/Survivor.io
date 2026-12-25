@@ -90,30 +90,50 @@ function startBGM() {
   }, 220);
 }
 
-// 2. 全50ステージ・チャプターテーマ定義（5ステージごとに環境＆ボス変化）
-const MAX_STAGES = 50;
+// 1.5 全50ステージ・チャプターデータ＆難易度スケーリング（Ver.3.0）
+const MAX_STAGE_LIMIT = 50;
+
 const CHAPTER_THEMES = [
-  { name: '荒廃した市街地', outerBg: '#10151c', floorBg: '#1b241a', bossName: '深淵の魔王アビスロード', midBoss: '暴走メカゴリラ' },
-  { name: '灼熱の溶岩地帯', outerBg: '#1f0c08', floorBg: '#2b130c', bossName: '煉獄の炎帝イフリート', midBoss: 'マグマゴーレム' },
-  { name: '極寒の氷河基地', outerBg: '#091824', floorBg: '#122638', bossName: '絶対零度コキュートス', midBoss: '装甲イエティMk-II' },
-  { name: '猛毒の変異密林', outerBg: '#0b1c12', floorBg: '#132a1c', bossName: '腐蝕の女王ベノムクイーン', midBoss: '巨大食人植物' },
-  { name: '電脳サイバー都市', outerBg: '#0d0c24', floorBg: '#17153b', bossName: '暴走AIオメガコア', midBoss: '重機動殲滅ドローン' },
-  { name: '砂塵の古代遺跡', outerBg: '#21190c', floorBg: '#302412', bossName: '砂漠の覇王ファラオ', midBoss: '呪われたスフィンクス' },
-  { name: '空中浮遊要塞', outerBg: '#101b29', floorBg: '#1b2b40', bossName: '天空の裁定者セラフィム', midBoss: '重装ガーゴイル' },
-  { name: '深海バイオ研究所', outerBg: '#06151c', floorBg: '#0b222e', bossName: '深海の邪神クラーケン', midBoss: '変異リヴァイアサン' },
-  { name: '煉獄の魔界回廊', outerBg: '#1c0918', floorBg: '#2b0f25', bossName: '魔界大公ルシファー', midBoss: '地獄の処刑人' },
-  { name: '神々の終焉・虚無の玉座', outerBg: '#090712', floorBg: '#151026', bossName: '創世の破壊神カオス・ゼロ', midBoss: '虚無の守護神' }
+  { name: 'Ch.1 荒廃した市街地', floorColor: '#1b241a', bgColor: '#10151c', bossName: '暴走メカゴリラ・Mk1', finalBossName: '深淵の魔王アビスロード' },
+  { name: 'Ch.2 灼熱の溶岩地帯', floorColor: '#2d1612', bgColor: '#1a0a08', bossName: '溶岩巨兵マグマゴーレム', finalBossName: '紅蓮の炎帝イフリート' },
+  { name: 'Ch.3 極寒の氷河基地', floorColor: '#142634', bgColor: '#0a141d', bossName: '氷結装甲イエティ', finalBossName: '絶対零度の氷女王' },
+  { name: 'Ch.4 猛毒の地下下水道', floorColor: '#182b1c', bgColor: '#0b160d', bossName: '変異ヘドロキメラ', finalBossName: '疫病の支配者ヴェノムロード' },
+  { name: 'Ch.5 砂塵の古代遺跡', floorColor: '#2e2618', bgColor: '#19140c', bossName: '古代守護者スフィンクス', finalBossName: '砂漠の冥王アヌビス' },
+  { name: 'Ch.6 サイバー電脳都市', floorColor: '#151b33', bgColor: '#090c1a', bossName: '重機動殲滅ドローンΩ', finalBossName: '電脳神オメガ・コア' },
+  { name: 'Ch.7 呪われた暗黒森林', floorColor: '#1f162b', bgColor: '#100a17', bossName: '死霊騎士デュラハン', finalBossName: '冥界の死神タナトス' },
+  { name: 'Ch.8 雷鳴の天空要塞', floorColor: '#1d2733', bgColor: '#0e141b', bossName: '雷撃機甲ワイバーン', finalBossName: '天空の雷帝ゼウス' },
+  { name: 'Ch.9 混沌の次元裂け目', floorColor: '#2b1326', bgColor: '#160813', bossName: '次元捕食者ヴォイドビースト', finalBossName: '混沌の覇王カオス' },
+  { name: 'Ch.10 神々の終焉・虚無の玉座', floorColor: '#241418', bgColor: '#12070a', bossName: '終焉の裁定者セラフィム', finalBossName: '創世と破壊の邪神ラグナロク' }
 ];
 
-function getStageTheme(stageNum) {
-  const idx = Math.min(CHAPTER_THEMES.length - 1, Math.floor((stageNum - 1) / 5));
-  return CHAPTER_THEMES[idx];
+function getStageInfo(stageNum) {
+  const s = Math.max(1, Math.min(MAX_STAGE_LIMIT, stageNum));
+  const chapterIdx = Math.min(CHAPTER_THEMES.length - 1, Math.floor((s - 1) / 5));
+  const theme = CHAPTER_THEMES[chapterIdx];
+  const subStage = ((s - 1) % 5) + 1;
+
+  // ステージが進むごとに敵HPと攻撃力が指数的に強化（火力大会でも歯ごたえ抜群）
+  const hpMult = Math.pow(1.24, s - 1) * (1 + (s - 1) * 0.35);
+  const atkMult = Math.pow(1.14, s - 1) * (1 + (s - 1) * 0.12);
+  const spdBonus = Math.min(0.45, (s - 1) * 0.01);
+
+  return {
+    stage: s,
+    chapterIdx,
+    subStage,
+    title: `${theme.name} (${subStage}/5)`,
+    theme,
+    hpMult,
+    atkMult,
+    spdBonus
+  };
 }
 
-// 3. 装備・キャラ・ペットマスターデータ
+// 2. 装備・キャラ・ペットマスターデータ
 const GRADE_NAMES = ['白(ノーマル)', '緑(グッド)', '青(ベター)', '紫(エクセレント)', '金(エピック)', '赤(レジェンド)'];
 
 const GEAR_MASTER = {
+  // 武器（全10種）
   kunai: { id: 'kunai', slot: 'weapon', name: 'クナイ', tier: 'B', icon: '🗡️', baseAtk: 25, baseHp: 0, evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll', cooldown: 32, dmg: 18 },
   katana: { id: 'katana', slot: 'weapon', name: 'カタナ', tier: 'B', icon: '🔪', baseAtk: 28, baseHp: 0, evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor', cooldown: 40, dmg: 26 },
   shotgun: { id: 'shotgun', slot: 'weapon', name: 'ショットガン', tier: 'A', icon: '🔫', baseAtk: 35, baseHp: 0, evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might', cooldown: 56, dmg: 15 },
@@ -125,22 +145,28 @@ const GEAR_MASTER = {
   voidgloves: { id: 'voidgloves', slot: 'weapon', name: '破壊者の手甲', tier: 'S', icon: '👊', baseAtk: 68, baseHp: 0, evoName: '神滅拳・覇王', evoIcon: '💥', evoPair: 'might', cooldown: 24, dmg: 42 },
   twinlance: { id: 'twinlance', slot: 'weapon', name: '星滅の双槍', tier: 'SS', icon: '⚡', baseAtk: 95, baseHp: 0, evoName: '神鋳・星辰の双槍', evoIcon: '🌠', evoPair: 'rapid', cooldown: 26, dmg: 55 },
 
+  // ネックレス
   trendyCharm: { id: 'trendyCharm', slot: 'necklace', name: 'トレンディチャーム', tier: 'A', icon: '📿', baseAtk: 22, baseHp: 0 },
   eternalNecklace: { id: 'eternalNecklace', slot: 'necklace', name: 'エターナルネックレス', tier: 'S', icon: '💎', baseAtk: 45, baseHp: 0 },
 
+  // グローブ
   fingerlessGloves: { id: 'fingerlessGloves', slot: 'gloves', name: 'フィンガーレス', tier: 'A', icon: '🧤', baseAtk: 24, baseHp: 0 },
   eternalGloves: { id: 'eternalGloves', slot: 'gloves', name: 'エターナルグローブ', tier: 'S', icon: '🥊', baseAtk: 48, baseHp: 0 },
 
+  // アーマー
   metalSuit: { id: 'metalSuit', slot: 'armor', name: 'メタルスーツ', tier: 'A', icon: '🦺', baseAtk: 0, baseHp: 80 },
   eternalSuit: { id: 'eternalSuit', slot: 'armor', name: 'エターナルバトルスーツ', tier: 'S', icon: '🛡️', baseAtk: 0, baseHp: 160, revive: true },
 
+  // ベルト
   stylishBelt: { id: 'stylishBelt', slot: 'belt', name: 'スタイリッシュベルト', tier: 'A', icon: '🎗️', baseAtk: 0, baseHp: 60 },
   twistingBelt: { id: 'twistingBelt', slot: 'belt', name: '混沌のベルト', tier: 'S', icon: '🌀', baseAtk: 15, baseHp: 120 },
 
+  // ブーツ
   lightRunners: { id: 'lightRunners', slot: 'boots', name: 'ライトランナー', tier: 'A', icon: '👢', baseAtk: 0, baseHp: 65, spdBonus: 0.1 },
   voidTreads: { id: 'voidTreads', slot: 'boots', name: '破壊者フットアーマー', tier: 'S', icon: '🥾', baseAtk: 10, baseHp: 130, spdBonus: 0.18 }
 };
 
+// サバイバー4種
 const SURVIVORS = {
   common: { id: 'common', name: 'コモン', capColor: '#e53935', bodyColor: '#1e88e5', desc: 'バランス型（全ダメージ+5%）', atkMult: 1.05, spdMult: 1.0 },
   tsukuyomi: { id: 'tsukuyomi', name: 'ツキヨミ', capColor: '#7b1fa2', bodyColor: '#4a148c', desc: '剣術の達人（攻撃+15%・速度+8%）', atkMult: 1.15, spdMult: 1.08 },
@@ -148,6 +174,7 @@ const SURVIVORS = {
   yang: { id: 'yang', name: 'マスター・ヤン', capColor: '#111111', bodyColor: '#ffffff', isPanda: true, desc: '【SS級】パンダ拳法家（攻撃+35%・気功波援護）', atkMult: 1.35, spdMult: 1.12 }
 };
 
+// ペット4種
 const PETS = {
   dog: { id: 'dog', name: 'レックス(犬)', icon: '🐕', desc: '近くの敵に噛みついて素早く攻撃！', cooldown: 40, dmg: 18 },
   frog: { id: 'frog', name: 'クロちゃん(蛙)', icon: '🐸', desc: '貫通する毒の泡を吐き出して援護！', cooldown: 55, dmg: 24 },
@@ -155,7 +182,7 @@ const PETS = {
   awakenedFrog: { id: 'awakenedFrog', name: '覚醒クロちゃん', icon: '🐲', desc: '【SS級】全方位に毒炎弾を連射する最強相棒！', cooldown: 24, dmg: 40 }
 };
 
-// 4. 永続セーブデータ
+// 3. 永続セーブデータ
 const SAVE_KEY = 'miniSurvivorMasterSave';
 
 function loadAndMigrateSaveData() {
@@ -185,6 +212,7 @@ function loadAndMigrateSaveData() {
   let current = JSON.parse(localStorage.getItem(SAVE_KEY)) || defaultSave;
   if (!current.slotLevels) current.slotLevels = { weapon: 1, necklace: 1, gloves: 1, armor: 1, belt: 1, boots: 1 };
   if (!current.dexUnlocked) current.dexUnlocked = [];
+  if (current.maxStage > MAX_STAGE_LIMIT) current.maxStage = MAX_STAGE_LIMIT;
   current.bag.forEach(item => {
     if (!current.dexUnlocked.includes(item.masterId)) current.dexUnlocked.push(item.masterId);
   });
@@ -194,7 +222,7 @@ function loadAndMigrateSaveData() {
 }
 
 let saveData = loadAndMigrateSaveData();
-let selectedStage = Math.min(MAX_STAGES, saveData.maxStage);
+let selectedStage = Math.min(MAX_STAGE_LIMIT, saveData.maxStage);
 let activeGearFilter = null;
 
 function saveGame() {
@@ -306,7 +334,7 @@ function getPatrolReward() {
   const mins = Math.min(1440, Math.floor(elapsedMs / 60000));
   const effectiveMins = Math.max(1, mins);
   const coins = effectiveMins * (20 + saveData.maxStage * 18);
-  const gems = Math.floor(effectiveMins / 5) * (5 + Math.floor(saveData.maxStage / 5) * 2) + 15;
+  const gems = Math.floor(effectiveMins / 5) * 6 + 10 + Math.floor(saveData.maxStage * 1.5);
   return { mins, coins, gems };
 }
 
@@ -399,8 +427,7 @@ function pullCrate(times) {
 }
 
 function changeStage(delta) {
-  const maxUnlocked = Math.min(MAX_STAGES, saveData.maxStage);
-  selectedStage = Math.max(1, Math.min(maxUnlocked, selectedStage + delta));
+  selectedStage = Math.max(1, Math.min(Math.min(MAX_STAGE_LIMIT, saveData.maxStage), selectedStage + delta));
   updateLobbyUI();
   playSE('hit');
 }
@@ -408,10 +435,12 @@ function changeStage(delta) {
 function updateLobbyUI() {
   document.getElementById('ui-gems').innerText = saveData.gems;
   document.getElementById('ui-coins').innerText = saveData.coins;
-  document.getElementById('max-stage-text').innerText = Math.min(MAX_STAGES, saveData.maxStage);
+  document.getElementById('max-stage-text').innerText = saveData.maxStage;
   document.getElementById('selected-stage-text').innerText = selectedStage;
-  const theme = getStageTheme(selectedStage);
-  document.getElementById('stage-theme-text').innerText = `Ch.${Math.ceil(selectedStage / 5)} ${theme.name}`;
+
+  const sInfo = getStageInfo(selectedStage);
+  const chEl = document.getElementById('chapter-name-text');
+  if (chEl) chEl.innerText = sInfo.title;
   document.getElementById('stage-reward-text').innerText = `クリア報酬: 💎${100 + selectedStage * 60} / 🪙${200 + selectedStage * 150}`;
 
   const pRev = getPatrolReward();
