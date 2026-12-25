@@ -1,4 +1,4 @@
-// メインゲームループ・Ver.3.1（ハードコア敵強化・全50ステージ・上位モンスター3種・ボス予告範囲攻撃）
+// メインゲームループ・Ver.4.0（新武器2種＋全12武器専用ド派手ULTイラスト＆カットイン＋ハードコア敵強化）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -41,6 +41,8 @@ let items = [];
 let crates = [];
 let particles = [];
 let floatingTexts = [];
+let ultEffects = [];
+let ultCutin = null;
 let skillState = {};
 let evoState = {};
 
@@ -66,16 +68,18 @@ canvas.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', () => { touchStart = null; touchCurrent = null; });
 
 const WEAPON_ULTS = {
-  kunai: { name: '影分身・千本手裏剣', icon: '🥷' },
-  katana: { name: '居合・次元斬', icon: '⛩️' },
-  shotgun: { name: '地獄のガトリング掃射', icon: '🔥' },
-  revolver: { name: 'デッドアイ・6連必中弾', icon: '🎯' },
-  bat: { name: 'フルスイング・場外HR', icon: '💥' },
-  lightchaser: { name: 'エターナル・光の審判', icon: '🌟' },
-  voidpower: { name: 'ビッグバン・超重力崩壊', icon: '🌌' },
-  chaos: { name: '魂の裁決・魔剣乱舞', icon: '👑' },
-  voidgloves: { name: '覇王・百烈真空拳', icon: '👊' },
-  twinlance: { name: '天罰・星辰隕石落', icon: '🌠' }
+  kunai: { name: '影分身・螺旋手裏剣陣', icon: '🥷', color: '#00e5ff' },
+  katana: { name: '居合・紅蓮次元断絶斬', icon: '⛩️', color: '#ff1744' },
+  shotgun: { name: '地獄のヘルファイア掃射', icon: '🔥', color: '#ff9100' },
+  revolver: { name: 'デッドアイ・6連処刑弾', icon: '🎯', color: '#ffea00' },
+  bat: { name: 'フルスイング・銀河場外HR', icon: '💥', color: '#ffd54f' },
+  lightchaser: { name: 'エターナル・聖剣の審判', icon: '🌟', color: '#fff59d' },
+  voidpower: { name: 'ビッグバン・超重力銀河崩壊', icon: '🌌', color: '#e040fb' },
+  chaos: { name: '魂の裁決・魔剣ストーム', icon: '👑', color: '#d500f9' },
+  voidgloves: { name: '覇王・百烈真空拳', icon: '👊', color: '#ff1744' },
+  railgun: { name: 'サテライト・イオンクラッシュ', icon: '🛰️', color: '#00e5ff' },
+  twinlance: { name: '天罰・星辰メテオシャワー', icon: '🌠', color: '#00e5ff' },
+  amaterasu: { name: '神降ろし・天照大御神', icon: '☀️', color: '#ffd54f' }
 };
 
 function spawnParticles(x, y, color, count = 8, speed = 5) {
@@ -91,6 +95,10 @@ function spawnParticles(x, y, color, count = 8, speed = 5) {
       color, life, maxLife: life
     });
   }
+}
+
+function addUltEffect(type, x, y, maxLife = 36, extra = {}) {
+  ultEffects.push({ type, x, y, life: maxLife, maxLife, ...extra });
 }
 
 function startGame(mode = 'normal') {
@@ -113,6 +121,7 @@ function startGame(mode = 'normal') {
   rush2Done = false;
   rushBossTimer = 0;
   bossArena = false;
+  ultCutin = null;
 
   const stats = getPlayerTotalStats();
   const wp = stats.weaponMaster;
@@ -162,7 +171,7 @@ function startGame(mode = 'normal') {
 
   enemies = []; enemyBullets = []; bossWarnings = []; bullets = []; slashes = [];
   fireZones = []; blackHoles = []; drills = []; soccerBalls = [];
-  gems = []; items = []; crates = []; particles = []; floatingTexts = [];
+  gems = []; items = []; crates = []; particles = []; floatingTexts = []; ultEffects = [];
 
   skillState = {
     mainWeapon: 1, guardian: 0, lightning: 0, molotov: 0, drill: 0,
@@ -206,87 +215,143 @@ function updateUltUI() {
 function activateWeaponUlt() {
   if (gameState !== 'playing' || isPaused || isGameOver || player.ultCharge < 100) return;
   player.ultCharge = 0;
-  screenFlash = 16;
-  cameraShake = 18;
+  player.invulnTimer = Math.max(player.invulnTimer, 45);
+  screenFlash = 18;
+  cameraShake = 20;
   playSE('levelup');
   updateUltUI();
-  spawnParticles(player.x, player.y, '#ffd54f', 35, 9);
 
   const wId = player.weaponId;
-  const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技' };
-  addFloatingText(player.x, player.y - 36, `★${ultInfo.name}★`, '#ffd54f', true);
+  const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技', icon: '🔥', color: '#ffd54f' };
+
+  // 画面中央カットイン発動
+  ultCutin = { name: ultInfo.name, icon: ultInfo.icon, color: ultInfo.color, timer: 55, maxTimer: 55 };
+  spawnParticles(player.x, player.y, ultInfo.color, 45, 10);
 
   if (wId === 'kunai') {
+    addUltEffect('kunai_vortex', player.x, player.y, 48);
     for (let wave = 0; wave < 3; wave++) {
       setTimeout(() => {
         if (gameState !== 'playing') return;
         playSE('shoot');
-        cameraShake = 8;
-        for (let i = 0; i < 24; i++) {
-          const a = (Math.PI * 2 / 24) * i + wave * 0.12;
+        cameraShake = 9;
+        for (let i = 0; i < 28; i++) {
+          const a = (Math.PI * 2 / 28) * i + wave * 0.14;
           bullets.push({
             x: player.x, y: player.y, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14,
-            radius: 8, dmg: player.baseDamage * 2.2, pierce: 5, life: 60, isKunai: true, color: '#00e5ff'
+            radius: 9, dmg: player.baseDamage * 2.5, pierce: 6, life: 65, isKunai: true, color: '#00e5ff'
           });
         }
-      }, wave * 160);
+      }, wave * 150);
     }
   } else if (wId === 'katana') {
     playSE('boom');
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(255, 23, 68, 0.5)', dmg: player.baseDamage * 6.5, knockback: 35, life: 16, maxLife: 16 });
+    addUltEffect('katana_cross', player.x, player.y, 38);
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 520, isFullCircle: true, color: 'rgba(255, 23, 68, 0.5)', dmg: player.baseDamage * 7.5, knockback: 40, life: 16, maxLife: 16 });
   } else if (wId === 'shotgun') {
-    player.ultActiveTimer = 180;
+    player.ultActiveTimer = 200;
+    addUltEffect('shotgun_cone', player.x, player.y, 45, { angle: player.aimAngle });
   } else if (wId === 'revolver') {
     const targets = [...enemies].sort((a, b) => (b.isBoss ? 1000 : b.hp) - (a.isBoss ? 1000 : a.hp));
     for (let i = 0; i < 6; i++) {
+      const t = targets[i % Math.max(1, targets.length)];
+      if (t) addUltEffect('revolver_lockon', t.x, t.y, 24 + i * 5);
       setTimeout(() => {
         if (gameState !== 'playing') return;
         playSE('shoot');
-        cameraShake = 10;
-        const t = targets[i % Math.max(1, targets.length)] || getNearestEnemy();
-        const a = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.aimAngle;
+        cameraShake = 11;
+        const curT = targets[i % Math.max(1, targets.length)] || getNearestEnemy();
+        const a = curT ? Math.atan2(curT.y - player.y, curT.x - player.x) : player.aimAngle;
         bullets.push({
-          x: player.x, y: player.y, vx: Math.cos(a) * 18, vy: Math.sin(a) * 18,
-          radius: 10, dmg: player.baseDamage * 5.0, pierce: 8, life: 55, color: '#ffea00'
+          x: player.x, y: player.y, vx: Math.cos(a) * 19, vy: Math.sin(a) * 19,
+          radius: 11, dmg: player.baseDamage * 5.8, pierce: 10, life: 60, color: '#ffea00'
         });
-      }, i * 90);
+      }, i * 85);
     }
   } else if (wId === 'bat') {
     playSE('boom');
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 360, isFullCircle: true, color: 'rgba(255, 213, 79, 0.55)', dmg: player.baseDamage * 7.0, knockback: 90, life: 18, maxLife: 18 });
+    addUltEffect('bat_homerun', player.x, player.y, 38);
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 400, isFullCircle: true, color: 'rgba(255, 213, 79, 0.55)', dmg: player.baseDamage * 8.0, knockback: 110, life: 18, maxLife: 18 });
   } else if (wId === 'lightchaser') {
     playSE('slash');
-    for (let i = 0; i < 16; i++) {
-      const a = (Math.PI * 2 / 16) * i;
+    addUltEffect('lightchaser_sword', player.x, player.y, 42);
+    for (let i = 0; i < 20; i++) {
+      const a = (Math.PI * 2 / 20) * i;
       bullets.push({
-        x: player.x, y: player.y, vx: Math.cos(a) * 13, vy: Math.sin(a) * 13,
-        radius: 38, dmg: player.baseDamage * 4.5, pierce: 99, life: 55, isWave: true, angle: a, color: '#ffd54f'
+        x: player.x, y: player.y, vx: Math.cos(a) * 13.5, vy: Math.sin(a) * 13.5,
+        radius: 40, dmg: player.baseDamage * 5.0, pierce: 99, life: 58, isWave: true, angle: a, color: '#ffd54f'
       });
     }
   } else if (wId === 'voidpower') {
     playSE('boom');
-    blackHoles.push({ x: player.x, y: player.y, radius: 185, dmg: player.baseDamage * 5.5, isEvo: true, life: 150 });
+    addUltEffect('void_galaxy', player.x, player.y, 140);
+    blackHoles.push({ x: player.x, y: player.y, radius: 205, dmg: player.baseDamage * 6.5, isEvo: true, life: 150 });
   } else if (wId === 'chaos') {
     playSE('slash');
-    for (let i = 0; i < 14; i++) {
-      const a = (Math.PI * 2 / 14) * i;
+    addUltEffect('chaos_blades', player.x, player.y, 42);
+    for (let i = 0; i < 18; i++) {
+      const a = (Math.PI * 2 / 18) * i;
       bullets.push({
-        x: player.x, y: player.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
-        radius: 12, dmg: player.baseDamage * 4.0, pierce: 10, life: 110, isHomingSword: true, color: '#ff1744'
+        x: player.x, y: player.y, vx: Math.cos(a) * 11.5, vy: Math.sin(a) * 11.5,
+        radius: 13, dmg: player.baseDamage * 4.5, pierce: 12, life: 115, isHomingSword: true, color: '#ff1744'
       });
     }
   } else if (wId === 'voidgloves') {
-    player.ultActiveTimer = 180;
+    player.ultActiveTimer = 200;
+    for (let p = 0; p < 5; p++) {
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        playSE('slash');
+        addUltEffect('gloves_fist', player.x, player.y, 20, { angle: player.aimAngle + (p - 2) * 0.25 });
+      }, p * 120);
+    }
+  } else if (wId === 'railgun') {
+    playSE('boom');
+    for (let s = 0; s < 7; s++) {
+      const target = enemies[s % Math.max(1, enemies.length)];
+      const sx = target ? target.x : player.x + (Math.random() - 0.5) * 320;
+      const sy = target ? target.y : player.y + (Math.random() - 0.5) * 320;
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        playSE('boom');
+        cameraShake = 14;
+        addUltEffect('railgun_orbital', sx, sy, 32);
+        spawnParticles(sx, sy, '#00e5ff', 22, 8);
+        for (const e of enemies) {
+          if (Math.hypot(e.x - sx, e.y - sy) < 110 + e.radius) damageEnemy(e, player.baseDamage * 6.5);
+        }
+      }, s * 95);
+    }
   } else if (wId === 'twinlance') {
     playSE('boom');
-    for (let i = 0; i < 30; i++) {
-      const a = (Math.PI * 2 / 30) * i;
+    for (let m = 0; m < 10; m++) {
+      const mx = player.x + (Math.random() - 0.5) * 420;
+      const my = player.y + (Math.random() - 0.5) * 420;
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        addUltEffect('twinlance_meteor', mx, my, 26);
+        spawnParticles(mx, my, '#00e5ff', 18, 7);
+      }, m * 60);
+    }
+    for (let i = 0; i < 32; i++) {
+      const a = (Math.PI * 2 / 32) * i;
       bullets.push({
-        x: player.x, y: player.y, vx: Math.cos(a) * 15, vy: Math.sin(a) * 15,
-        radius: 14, dmg: player.baseDamage * 5.0, pierce: 99, life: 60, isLance: true, angle: a, color: i % 2 === 0 ? '#00e5ff' : '#d500f9'
+        x: player.x, y: player.y, vx: Math.cos(a) * 15.5, vy: Math.sin(a) * 15.5,
+        radius: 14, dmg: player.baseDamage * 5.5, pierce: 99, life: 62, isLance: true, angle: a, color: i % 2 === 0 ? '#00e5ff' : '#d500f9'
       });
     }
-    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 320, isFullCircle: true, color: 'rgba(0, 229, 255, 0.4)', dmg: player.baseDamage * 5.5, knockback: 40, life: 16, maxLife: 16 });
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 340, isFullCircle: true, color: 'rgba(0, 229, 255, 0.4)', dmg: player.baseDamage * 6.0, knockback: 45, life: 16, maxLife: 16 });
+  } else if (wId === 'amaterasu') {
+    playSE('boom');
+    addUltEffect('amaterasu_sun', player.x, player.y, 55);
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 460, isFullCircle: true, color: 'rgba(255, 213, 79, 0.45)', dmg: player.baseDamage * 8.5, knockback: 50, life: 20, maxLife: 20 });
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * 2 / 16) * i;
+      bullets.push({
+        x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
+        radius: 18, dmg: player.baseDamage * 4.5, pierce: 99, life: 75, isSacredOrb: true, color: '#ffd54f'
+      });
+    }
   }
 }
 
@@ -364,7 +429,6 @@ function spawnEnemy() {
   let kind = 'normal';
   let isElite = false;
 
-  // エリート＆上位モンスター3種が早い段階から積極的に出現
   if (elapsedSec > 10 && r < 0.13) { kind = selectedStage >= 4 ? 'titan' : 'shield'; isElite = true; }
   else if (selectedStage >= 7 && elapsedSec > 8 && r < 0.24) { kind = 'warlock'; }
   else if (selectedStage >= 5 && elapsedSec > 6 && r < 0.35) { kind = 'assassin'; }
@@ -507,6 +571,16 @@ function update() {
   if (player.ultActiveTimer > 0) player.ultActiveTimer--;
   if (player.invulnTimer > 0) player.invulnTimer--;
 
+  if (ultCutin && ultCutin.timer > 0) {
+    ultCutin.timer--;
+    if (ultCutin.timer <= 0) ultCutin = null;
+  }
+
+  for (let i = ultEffects.length - 1; i >= 0; i--) {
+    ultEffects[i].life--;
+    if (ultEffects[i].life <= 0) ultEffects.splice(i, 1);
+  }
+
   if (comboTimer > 0) {
     comboTimer--;
     if (comboTimer <= 0) comboCount = 0;
@@ -635,7 +709,6 @@ function update() {
     }
   }
 
-  // 敵の湧き速度もアップ＆最大150体まで同時出現
   const baseRate = gameMode === 'hyper' ? 14 : Math.max(10, 23 - Math.floor(selectedStage * 0.28));
   const spawnRate = finalBossSpawned ? 36 : Math.max(5, baseRate - Math.floor(elapsedSec / 6));
   if (frameCount % spawnRate === 0 && enemies.length < 150) spawnEnemy();
@@ -651,12 +724,39 @@ function update() {
     const target = getNearestEnemy();
     const fireAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.aimAngle;
 
-    if (target || ['bat', 'katana', 'lightchaser', 'voidpower', 'voidgloves', 'twinlance'].includes(player.weaponId)) {
+    if (target || ['bat', 'katana', 'lightchaser', 'voidpower', 'voidgloves', 'twinlance', 'railgun', 'amaterasu'].includes(player.weaponId)) {
       player.attackTimer = 0;
       const isMainEvo = evoState.mainWeapon;
       const count = 1 + player.extraProjectiles + (isMainEvo ? 2 : 0);
 
-      if (player.weaponId === 'twinlance') {
+      if (player.weaponId === 'railgun') {
+        playSE('shoot');
+        for (let i = 0; i < count; i++) {
+          const a = fireAngle + (i - (count - 1) / 2) * 0.12;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 18 * spdMult, vy: Math.sin(a) * 18 * spdMult,
+            radius: isMainEvo ? 12 : 8, dmg: player.baseDamage * (isMainEvo ? 1.65 : 1),
+            pierce: 99, life: 45, isBeam: true, angle: a, color: isMainEvo ? '#ff1744' : '#00e5ff'
+          });
+        }
+      } else if (player.weaponId === 'amaterasu') {
+        playSE('slash');
+        for (let i = 0; i < count + 1; i++) {
+          const a = fireAngle + (i - count / 2) * 0.25;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 12 * spdMult, vy: Math.sin(a) * 12 * spdMult,
+            radius: isMainEvo ? 20 : 15, dmg: player.baseDamage * (isMainEvo ? 1.7 : 1),
+            pierce: 99, life: 60, isSacredOrb: true, isHomingSword: true, color: '#ffd54f'
+          });
+        }
+        if (isMainEvo) {
+          slashes.push({
+            x: player.x, y: player.y, angle: fireAngle, radius: 145,
+            isFullCircle: true, color: 'rgba(255, 213, 79, 0.28)',
+            dmg: player.baseDamage * 1.1, knockback: 25, life: 10, maxLife: 10
+          });
+        }
+      } else if (player.weaponId === 'twinlance') {
         playSE('slash');
         for (let i = 0; i < count; i++) {
           const a = fireAngle + (i - (count - 1) / 2) * 0.18;
