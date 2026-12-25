@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Mini Survivor Ver.2.0</title>
+  <title>Mini Survivor Ver.3.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
         <div class="coin-box">🪙 <span id="ui-coins">500</span></div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <span style="font-size:10px; color:#ffd54f; font-weight:bold;">Ver.2.0</span>
+        <span style="font-size:10px; color:#ffd54f; font-weight:bold;">Ver.3.0</span>
         <button class="sound-btn" id="sound-toggle" onclick="toggleSound()">🔊</button>
       </div>
     </div>
@@ -102,11 +102,12 @@
       </div>
 
       <div class="stage-selector">
-        <div class="stage-label">メインチャプター（最高到達: Stage <span id="max-stage-text">1</span>）</div>
+        <div class="stage-label">メインチャプター（最高到達: Stage <span id="max-stage-text">1</span> / 50）</div>
         <div class="stage-nav">
           <button class="nav-arrow" onclick="changeStage(-1)">◀</button>
           <div>
             <div class="stage-num">STAGE <span id="selected-stage-text">1</span></div>
+            <div id="stage-theme-text" style="font-size:12px; color:#80d8ff; font-weight:900; margin:2px 0;">荒廃した市街地</div>
             <div class="stage-reward" id="stage-reward-text">クリア報酬: 💎150 / 🪙300</div>
           </div>
           <button class="nav-arrow" onclick="changeStage(1)">▶</button>
