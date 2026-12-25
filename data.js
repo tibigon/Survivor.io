@@ -91,7 +91,7 @@ function startBGM() {
   }, 220);
 }
 
-// 1.5 全50ステージ・チャプターデータ＆ハードコア難易度スケーリング（Ver.3.1）
+// 1.5 全50ステージ・チャプターデータ＆難易度スケーリング
 const MAX_STAGE_LIMIT = 50;
 
 const CHAPTER_THEMES = [
@@ -113,7 +113,6 @@ function getStageInfo(stageNum) {
   const theme = CHAPTER_THEMES[chapterIdx];
   const subStage = ((s - 1) % 5) + 1;
 
-  // 高火力武器に対抗できるハードコア倍率
   const hpMult = 1.85 * Math.pow(1.36, s - 1) * (1 + (s - 1) * 0.75);
   const atkMult = 1.3 * Math.pow(1.22, s - 1) * (1 + (s - 1) * 0.25);
   const spdBonus = Math.min(0.95, 0.2 + (s - 1) * 0.02);
@@ -130,10 +129,11 @@ function getStageInfo(stageNum) {
   };
 }
 
-// 2. 装備・キャラ・ペットマスターデータ
+// 2. 装備・キャラ・ペットマスターデータ（Ver.4.0 新武器2種追加：全12武器）
 const GRADE_NAMES = ['白(ノーマル)', '緑(グッド)', '青(ベター)', '紫(エクセレント)', '金(エピック)', '赤(レジェンド)'];
 
 const GEAR_MASTER = {
+  // 武器（全12種）
   kunai: { id: 'kunai', slot: 'weapon', name: 'クナイ', tier: 'B', icon: '🗡️', baseAtk: 25, baseHp: 0, evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll', cooldown: 32, dmg: 18 },
   katana: { id: 'katana', slot: 'weapon', name: 'カタナ', tier: 'B', icon: '🔪', baseAtk: 28, baseHp: 0, evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor', cooldown: 40, dmg: 26 },
   shotgun: { id: 'shotgun', slot: 'weapon', name: 'ショットガン', tier: 'A', icon: '🔫', baseAtk: 35, baseHp: 0, evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might', cooldown: 56, dmg: 15 },
@@ -143,20 +143,27 @@ const GEAR_MASTER = {
   voidpower: { id: 'voidpower', slot: 'weapon', name: '破壊の力', tier: 'S', icon: '🕳️', baseAtk: 65, baseHp: 0, evoName: '暗黒の星', evoIcon: '🌌', evoPair: 'exoBracer', cooldown: 68, dmg: 24 },
   chaos: { id: 'chaos', slot: 'weapon', name: '混沌の剣', tier: 'S', icon: '🔱', baseAtk: 62, baseHp: 0, evoName: '魂の裁決者', evoIcon: '👑', evoPair: 'magnet', cooldown: 28, dmg: 34 },
   voidgloves: { id: 'voidgloves', slot: 'weapon', name: '破壊者の手甲', tier: 'S', icon: '👊', baseAtk: 68, baseHp: 0, evoName: '神滅拳・覇王', evoIcon: '💥', evoPair: 'might', cooldown: 24, dmg: 42 },
+  railgun: { id: 'railgun', slot: 'weapon', name: 'プラズマレールガン', tier: 'S', icon: '🛰️', baseAtk: 72, baseHp: 0, evoName: '超電磁・神雷砲', evoIcon: '⚡', evoPair: 'rapid', cooldown: 42, dmg: 52 },
   twinlance: { id: 'twinlance', slot: 'weapon', name: '星滅の双槍', tier: 'SS', icon: '⚡', baseAtk: 95, baseHp: 0, evoName: '神鋳・星辰の双槍', evoIcon: '🌠', evoPair: 'rapid', cooldown: 26, dmg: 55 },
+  amaterasu: { id: 'amaterasu', slot: 'weapon', name: '天叢雲の神器', tier: 'SS', icon: '☀️', baseAtk: 105, baseHp: 0, evoName: '真・三種の神器', evoIcon: '👑', evoPair: 'might', cooldown: 30, dmg: 60 },
 
+  // ネックレス
   trendyCharm: { id: 'trendyCharm', slot: 'necklace', name: 'トレンディチャーム', tier: 'A', icon: '📿', baseAtk: 22, baseHp: 0 },
   eternalNecklace: { id: 'eternalNecklace', slot: 'necklace', name: 'エターナルネックレス', tier: 'S', icon: '💎', baseAtk: 45, baseHp: 0 },
 
+  // グローブ
   fingerlessGloves: { id: 'fingerlessGloves', slot: 'gloves', name: 'フィンガーレス', tier: 'A', icon: '🧤', baseAtk: 24, baseHp: 0 },
   eternalGloves: { id: 'eternalGloves', slot: 'gloves', name: 'エターナルグローブ', tier: 'S', icon: '🥊', baseAtk: 48, baseHp: 0 },
 
+  // アーマー
   metalSuit: { id: 'metalSuit', slot: 'armor', name: 'メタルスーツ', tier: 'A', icon: '🦺', baseAtk: 0, baseHp: 80 },
   eternalSuit: { id: 'eternalSuit', slot: 'armor', name: 'エターナルバトルスーツ', tier: 'S', icon: '🛡️', baseAtk: 0, baseHp: 160, revive: true },
 
+  // ベルト
   stylishBelt: { id: 'stylishBelt', slot: 'belt', name: 'スタイリッシュベルト', tier: 'A', icon: '🎗️', baseAtk: 0, baseHp: 60 },
   twistingBelt: { id: 'twistingBelt', slot: 'belt', name: '混沌のベルト', tier: 'S', icon: '🌀', baseAtk: 15, baseHp: 120 },
 
+  // ブーツ
   lightRunners: { id: 'lightRunners', slot: 'boots', name: 'ライトランナー', tier: 'A', icon: '👢', baseAtk: 0, baseHp: 65, spdBonus: 0.1 },
   voidTreads: { id: 'voidTreads', slot: 'boots', name: '破壊者フットアーマー', tier: 'S', icon: '🥾', baseAtk: 10, baseHp: 130, spdBonus: 0.18 }
 };
@@ -421,10 +428,10 @@ function pullCrate(times) {
     let chosen = bGears[0];
     let grade = 0;
     const gr = Math.random();
-    if (gr < 0.025) {
+    if (gr < 0.03) {
       chosen = ssGears[Math.floor(Math.random() * ssGears.length)];
       grade = 3;
-    } else if (gr < 0.10) {
+    } else if (gr < 0.11) {
       chosen = sGears[Math.floor(Math.random() * sGears.length)];
       grade = 2;
     } else if (gr < 0.45) {
