@@ -91,7 +91,7 @@ function startBGM() {
   }, 220);
 }
 
-// 1.5 全50ステージ・チャプターデータ＆難易度スケーリング（Ver.3.0）
+// 1.5 全50ステージ・チャプターデータ＆ハードコア難易度スケーリング（Ver.3.1）
 const MAX_STAGE_LIMIT = 50;
 
 const CHAPTER_THEMES = [
@@ -113,9 +113,10 @@ function getStageInfo(stageNum) {
   const theme = CHAPTER_THEMES[chapterIdx];
   const subStage = ((s - 1) % 5) + 1;
 
-  const hpMult = Math.pow(1.24, s - 1) * (1 + (s - 1) * 0.35);
-  const atkMult = Math.pow(1.14, s - 1) * (1 + (s - 1) * 0.12);
-  const spdBonus = Math.min(0.45, (s - 1) * 0.01);
+  // 高火力武器に対抗できるハードコア倍率
+  const hpMult = 1.85 * Math.pow(1.36, s - 1) * (1 + (s - 1) * 0.75);
+  const atkMult = 1.3 * Math.pow(1.22, s - 1) * (1 + (s - 1) * 0.25);
+  const spdBonus = Math.min(0.95, 0.2 + (s - 1) * 0.02);
 
   return {
     stage: s,
