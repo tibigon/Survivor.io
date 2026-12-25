@@ -1,9 +1,9 @@
-// メインゲームループ・ド派手演出（パーティクル火花・カメラシェイク・クリティカル一撃・連続キルコンボ）
+// メインゲームループ・Ver.3.0（全50ステージ対応・敵インフレ強化・上位モンスター3種・ボス予告範囲攻撃・復活無敵時間）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-const ARENA_HALF = 450; // 画面の約2倍四方のちょうど良い正方形アリーナ
+const ARENA_HALF = 450;
 
 let gameState = 'lobby';
 let gameMode = 'normal';
@@ -29,6 +29,7 @@ let player = {};
 let petObj = null;
 let enemies = [];
 let enemyBullets = [];
+let bossWarnings = [];
 let bullets = [];
 let slashes = [];
 let fireZones = [];
@@ -122,6 +123,7 @@ function startGame(mode = 'normal') {
     speed: 3.3 * stats.spdMult,
     hp: stats.totalHp, maxHp: stats.totalHp,
     hasRevive: stats.hasRevive,
+    invulnTimer: 0,
     healMult: healMult,
     lv: 1, xp: 0, nextXp: 8, xpMult: 1.0,
     facing: 1, aimAngle: 0, walkCycle: 0,
@@ -158,7 +160,7 @@ function startGame(mode = 'normal') {
     timer: 0
   };
 
-  enemies = []; enemyBullets = []; bullets = []; slashes = [];
+  enemies = []; enemyBullets = []; bossWarnings = []; bullets = []; slashes = [];
   fireZones = []; blackHoles = []; drills = []; soccerBalls = [];
   gems = []; items = []; crates = []; particles = []; floatingTexts = [];
 
@@ -303,6 +305,7 @@ function quitToHome() {
   saveGame();
   returnHome();
 }
+
 function triggerHordeRush() {
   playSE('boom');
   cameraShake = 14;
@@ -310,7 +313,10 @@ function triggerHordeRush() {
   banner.style.display = 'block';
   setTimeout(() => banner.style.display = 'none', 3500);
 
-  for (let i = 0; i < 40; i++) {
+  const sInfo = getStageInfo(selectedStage);
+  const rushCount = Math.min(60, 40 + Math.floor(selectedStage * 0.4));
+
+  for (let i = 0; i < rushCount; i++) {
     const side = i % 4;
     let rx = (Math.random() - 0.5) * (ARENA_HALF * 1.9);
     let ry = (Math.random() - 0.5) * (ARENA_HALF * 1.9);
@@ -319,22 +325,31 @@ function triggerHordeRush() {
     if (side === 2) rx = -ARENA_HALF + 16;
     if (side === 3) rx = ARENA_HALF - 16;
 
-    const k = i % 7 === 0 ? 'ninja' : (i % 5 === 0 ? 'bomber' : 'normal');
+    let k = 'normal';
+    if (selectedStage >= 10 && i % 8 === 0) k = 'assassin';
+    else if (selectedStage >= 6 && i % 9 === 0) k = 'titan';
+    else if (i % 7 === 0) k = 'ninja';
+    else if (i % 5 === 0) k = 'bomber';
+
+    const baseHp = k === 'titan' ? 280 : (k === 'assassin' ? 110 : 60);
     enemies.push({
       x: rx, y: ry,
       kind: k, isBoss: false, isElite: false,
-      radius: 15, speed: k === 'ninja' ? 3.2 : 2.5,
-      hp: Math.floor(55 * (1 + (selectedStage - 1) * 0.7)),
-      maxHp: Math.floor(55 * (1 + (selectedStage - 1) * 0.7)),
-      knockbackResist: 0.5, shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
+      radius: k === 'titan' ? 24 : 15,
+      speed: (k === 'assassin' ? 3.5 : (k === 'ninja' ? 3.2 : (k === 'titan' ? 1.6 : 2.5))) + sInfo.spdBonus,
+      hp: Math.floor(baseHp * sInfo.hpMult),
+      maxHp: Math.floor(baseHp * sInfo.hpMult),
+      atkMult: sInfo.atkMult,
+      knockbackResist: k === 'titan' ? 0.15 : 0.5,
+      shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
     });
   }
 }
 
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
-  const stageMult = 1 + (selectedStage - 1) * 0.75;
-  const timeMult = 1 + (elapsedSec / 20);
+  const sInfo = getStageInfo(selectedStage);
+  const timeMult = 1 + (elapsedSec / 18);
   const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
 
   const side = Math.floor(Math.random() * 4);
@@ -349,33 +364,41 @@ function spawnEnemy() {
   let kind = 'normal';
   let isElite = false;
 
-  if (elapsedSec > 18 && r < 0.09) { kind = 'shield'; isElite = true; }
-  else if (elapsedSec > 15 && r < 0.22) { kind = 'ninja'; }
-  else if (elapsedSec > 25 && r < 0.34) { kind = 'laserBot'; }
-  else if (elapsedSec > 30 && r < 0.45) { kind = 'necro'; }
-  else if (elapsedSec > 12 && r < 0.58) { kind = 'shield'; }
-  else if (elapsedSec > 20 && r < 0.70) { kind = 'bomber'; }
-  else if (elapsedSec > 10 && r < 0.82) { kind = 'charger'; }
+  // ステージ進行で解放される上位モンスター3種（titan, assassin, warlock）
+  if (elapsedSec > 15 && r < 0.10) { kind = selectedStage >= 8 ? 'titan' : 'shield'; isElite = true; }
+  else if (selectedStage >= 12 && elapsedSec > 12 && r < 0.20) { kind = 'warlock'; }
+  else if (selectedStage >= 8 && elapsedSec > 10 && r < 0.30) { kind = 'assassin'; }
+  else if (selectedStage >= 5 && elapsedSec > 10 && r < 0.40) { kind = 'titan'; }
+  else if (elapsedSec > 14 && r < 0.50) { kind = 'ninja'; }
+  else if (elapsedSec > 20 && r < 0.60) { kind = 'laserBot'; }
+  else if (elapsedSec > 24 && r < 0.68) { kind = 'necro'; }
+  else if (elapsedSec > 10 && r < 0.77) { kind = 'shield'; }
+  else if (elapsedSec > 16 && r < 0.86) { kind = 'bomber'; }
+  else if (elapsedSec > 8 && r < 0.93) { kind = 'charger'; }
 
-  let baseHp = 55;
-  let spd = 1.85;
+  let baseHp = 60;
+  let spd = 1.9;
   let rad = 15;
   let kbResist = 0.85;
 
-  if (isElite) { baseHp = 650; spd = 2.05; rad = 28; kbResist = 0; }
-  else if (kind === 'ninja') { baseHp = 95; spd = 3.1; rad = 15; kbResist = 0.4; }
-  else if (kind === 'laserBot') { baseHp = 210; spd = 1.1; rad = 20; kbResist = 0; }
-  else if (kind === 'necro') { baseHp = 150; spd = 1.3; rad = 18; kbResist = 0.3; }
-  else if (kind === 'shield') { baseHp = 260; spd = 1.45; rad = 21; kbResist = 0; }
-  else if (kind === 'bomber') { baseHp = 75; spd = 2.75; rad = 16; kbResist = 0.5; }
-  else if (kind === 'charger') { baseHp = 160; spd = 2.4; rad = 22; kbResist = 0.1; }
+  if (isElite) { baseHp = 750; spd = 2.1; rad = 29; kbResist = 0; }
+  else if (kind === 'titan') { baseHp = 480; spd = 1.55; rad = 25; kbResist = 0.1; }
+  else if (kind === 'assassin') { baseHp = 150; spd = 3.55; rad = 16; kbResist = 0.3; }
+  else if (kind === 'warlock') { baseHp = 260; spd = 1.4; rad = 19; kbResist = 0.2; }
+  else if (kind === 'ninja') { baseHp = 105; spd = 3.15; rad = 15; kbResist = 0.4; }
+  else if (kind === 'laserBot') { baseHp = 230; spd = 1.15; rad = 20; kbResist = 0; }
+  else if (kind === 'necro') { baseHp = 170; spd = 1.35; rad = 18; kbResist = 0.3; }
+  else if (kind === 'shield') { baseHp = 280; spd = 1.5; rad = 21; kbResist = 0; }
+  else if (kind === 'bomber') { baseHp = 85; spd = 2.8; rad = 16; kbResist = 0.5; }
+  else if (kind === 'charger') { baseHp = 180; spd = 2.45; rad = 22; kbResist = 0.1; }
 
   enemies.push({
     x: rx, y: ry,
     kind: kind, isBoss: false, isElite: isElite,
-    radius: rad, speed: spd * hyperMult,
-    hp: Math.floor(baseHp * stageMult * timeMult),
-    maxHp: Math.floor(baseHp * stageMult * timeMult),
+    radius: rad, speed: (spd + sInfo.spdBonus) * hyperMult,
+    hp: Math.floor(baseHp * sInfo.hpMult * timeMult),
+    maxHp: Math.floor(baseHp * sInfo.hpMult * timeMult),
+    atkMult: sInfo.atkMult,
     knockbackResist: kbResist,
     shootTimer: Math.floor(Math.random() * 90),
     fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0,
@@ -384,9 +407,9 @@ function spawnEnemy() {
 }
 
 function spawnBoss(isFinal) {
-  const stageMult = 1 + (selectedStage - 1) * 0.85;
-  const baseHp = isFinal ? 6800 : 2400;
-  const maxHp = Math.floor(baseHp * stageMult);
+  const sInfo = getStageInfo(selectedStage);
+  const baseHp = isFinal ? 7500 : 2800;
+  const maxHp = Math.floor(baseHp * sInfo.hpMult);
 
   bossArena = true;
   cameraShake = 16;
@@ -396,17 +419,19 @@ function spawnBoss(isFinal) {
     kind: isFinal ? 'finalBoss' : 'midBoss',
     isBoss: true, isFinalBoss: isFinal, isElite: false,
     radius: isFinal ? 46 : 36,
-    speed: isFinal ? 2.05 : 1.95,
+    speed: (isFinal ? 2.1 : 2.0) + sInfo.spdBonus,
     hp: maxHp, maxHp: maxHp,
+    atkMult: sInfo.atkMult,
     knockbackResist: 0,
     shootTimer: 0, dashTimer: 0, skillTimer: 0, hitFlash: 0, slowTimer: 0
   });
 
   document.getElementById('boss-hud').style.display = 'block';
-  document.getElementById('boss-name-text').innerText = isFinal ? '☠️ STAGE BOSS：深淵の魔王アビスロード' : '⚠️ 中ボス：暴走メカゴリラ';
+  document.getElementById('boss-name-text').innerText = isFinal
+    ? `☠️ STAGE ${selectedStage} BOSS：${sInfo.theme.finalBossName}`
+    : `⚠️ 中ボス：${sInfo.theme.bossName}`;
   playSE('boom');
 }
-
 function spawnCrate() {
   const rx = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
   const ry = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
@@ -436,7 +461,6 @@ function addFloatingText(x, y, text, color = '#fff', isCrit = false) {
   floatingTexts.push({ x, y, text, color, isCrit, life: isCrit ? 40 : 30 });
 }
 
-// クリティカル判定＆火花パーティクル飛び散り付きダメージ処理
 function damageEnemy(e, rawDmg) {
   const critChance = saveData.selectedSurvivor === 'yang' ? 0.35 : 0.18;
   const isCrit = Math.random() < critChance;
@@ -444,7 +468,6 @@ function damageEnemy(e, rawDmg) {
   e.hp -= dmg;
   e.hitFlash = 4;
 
-  // ヒット火花パーティクル
   spawnParticles(e.x, e.y, isCrit ? '#ffd54f' : '#80d8ff', isCrit ? 7 : 3, isCrit ? 6 : 3.5);
   if (isCrit && cameraShake < 4) cameraShake = 3;
 
@@ -482,6 +505,7 @@ function update() {
   if (screenFlash > 0) screenFlash--;
   if (cameraShake > 0) cameraShake--;
   if (player.ultActiveTimer > 0) player.ultActiveTimer--;
+  if (player.invulnTimer > 0) player.invulnTimer--;
 
   if (comboTimer > 0) {
     comboTimer--;
@@ -494,6 +518,26 @@ function update() {
     pt.vx *= 0.92; pt.vy *= 0.92;
     pt.life--;
     if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  // ボスの予告範囲攻撃のカウントダウン＆爆発判定
+  for (let i = bossWarnings.length - 1; i >= 0; i--) {
+    const w = bossWarnings[i];
+    w.timer--;
+    if (w.timer <= 0) {
+      playSE('boom');
+      cameraShake = 14;
+      spawnParticles(w.x, w.y, '#ff1744', 28, 8);
+      slashes.push({ x: w.x, y: w.y, radius: w.radius, isShockwave: true, life: 16, maxLife: 16 });
+      if (player.invulnTimer <= 0 && Math.hypot(player.x - w.x, player.y - w.y) < w.radius + player.radius * 0.7) {
+        const wDmg = Math.floor(w.dmg * player.armorMult);
+        player.hp -= wDmg;
+        player.invulnTimer = 25;
+        addFloatingText(player.x, player.y - 26, `CRITICAL HIT -${wDmg}`, '#ff1744', true);
+        if (player.hp <= 0) handlePlayerDeath();
+      }
+      bossWarnings.splice(i, 1);
+    }
   }
 
   const elapsedSec = Math.floor(playFrames / 60);
@@ -592,9 +636,9 @@ function update() {
     }
   }
 
-  const baseRate = gameMode === 'hyper' ? 18 : 28;
-  const spawnRate = finalBossSpawned ? 45 : Math.max(7, baseRate - Math.floor(elapsedSec / 6));
-  if (frameCount % spawnRate === 0 && enemies.length < 120) spawnEnemy();
+  const baseRate = gameMode === 'hyper' ? 16 : Math.max(12, 26 - Math.floor(selectedStage * 0.25));
+  const spawnRate = finalBossSpawned ? 40 : Math.max(6, baseRate - Math.floor(elapsedSec / 6));
+  if (frameCount % spawnRate === 0 && enemies.length < 130) spawnEnemy();
   if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
@@ -735,6 +779,7 @@ function update() {
       }
     }
   }
+
   if (player.boomerangLv > 0) {
     player.boomerangTimer++;
     const cd = evoState.boomerang ? 45 : Math.max(55, 115 - player.boomerangLv * 10);
@@ -1030,16 +1075,18 @@ function update() {
     const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
 
-    if (e.kind === 'ninja') {
+    // 忍者・高速アサシンの瞬間移動
+    if (e.kind === 'ninja' || e.kind === 'assassin') {
       e.warpTimer++;
-      if (e.warpTimer >= 110 && distToPlayer > 90) {
+      const cd = e.kind === 'assassin' ? 85 : 110;
+      if (e.warpTimer >= cd && distToPlayer > 85) {
         e.warpTimer = 0;
-        spawnParticles(e.x, e.y, '#ce93d8', 10, 4);
+        spawnParticles(e.x, e.y, e.kind === 'assassin' ? '#00e5ff' : '#ce93d8', 10, 4);
         const warpA = Math.random() * Math.PI * 2;
-        e.x = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.x + Math.cos(warpA) * 75));
-        e.y = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.y + Math.sin(warpA) * 75));
-        spawnParticles(e.x, e.y, '#ce93d8', 10, 4);
-        addFloatingText(e.x, e.y - 18, 'シュン！', '#ce93d8');
+        e.x = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.x + Math.cos(warpA) * 70));
+        e.y = Math.max(-ARENA_HALF + 20, Math.min(ARENA_HALF - 20, player.y + Math.sin(warpA) * 70));
+        spawnParticles(e.x, e.y, e.kind === 'assassin' ? '#00e5ff' : '#ce93d8', 10, 4);
+        addFloatingText(e.x, e.y - 18, e.kind === 'assassin' ? '瞬殺!!' : 'シュン！', e.kind === 'assassin' ? '#00e5ff' : '#ce93d8');
       }
     }
 
@@ -1055,30 +1102,36 @@ function update() {
             x: e.x + Math.cos(e.aimAngle) * step * 35,
             y: e.y + Math.sin(e.aimAngle) * step * 35,
             vx: Math.cos(e.aimAngle) * 10, vy: Math.sin(e.aimAngle) * 10,
-            radius: 8, life: 22
+            radius: 8, dmg: Math.floor(24 * e.atkMult), life: 22
           });
         }
         e.chargeTimer = 0;
       }
     }
 
-    if (e.kind === 'necro') {
+    // ネクロマンサー＆上位暗黒魔導師（warlock）の弾幕・召喚攻撃
+    if (e.kind === 'necro' || e.kind === 'warlock') {
       e.shootTimer++;
-      if (e.shootTimer >= 150) {
+      const cd = e.kind === 'warlock' ? 115 : 150;
+      if (e.shootTimer >= cd) {
         e.shootTimer = 0;
-        for (let s = -1; s <= 1; s++) {
+        const spread = e.kind === 'warlock' ? 2 : 1;
+        for (let s = -spread; s <= spread; s++) {
           enemyBullets.push({
             x: e.x, y: e.y,
-            vx: Math.cos(angle + s * 0.25) * 4.5, vy: Math.sin(angle + s * 0.25) * 4.5,
-            radius: 7, life: 110
+            vx: Math.cos(angle + s * 0.22) * 5.2, vy: Math.sin(angle + s * 0.22) * 5.2,
+            radius: 7, dmg: Math.floor(22 * e.atkMult), life: 120
           });
         }
-        if (enemies.length < 95) {
+        if (enemies.length < 105) {
+          const sInfo = getStageInfo(selectedStage);
           enemies.push({
             x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 30,
-            kind: 'normal', isBoss: false, isElite: false,
-            radius: 14, speed: 2.2, hp: 50, maxHp: 50,
-            knockbackResist: 0.8, shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
+            kind: e.kind === 'warlock' ? 'assassin' : 'normal', isBoss: false, isElite: false,
+            radius: 14, speed: 2.3 + sInfo.spdBonus,
+            hp: Math.floor(55 * sInfo.hpMult), maxHp: Math.floor(55 * sInfo.hpMult),
+            atkMult: sInfo.atkMult, knockbackResist: 0.7,
+            shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
           });
         }
       }
@@ -1092,8 +1145,8 @@ function update() {
           cameraShake = 12;
           spawnParticles(e.x, e.y, '#ff1744', 24, 7);
           slashes.push({ x: e.x, y: e.y, radius: 80, isShockwave: true, life: 12, maxLife: 12 });
-          if (distToPlayer < 80) {
-            const bDmg = Math.floor(35 * player.armorMult);
+          if (distToPlayer < 80 && player.invulnTimer <= 0) {
+            const bDmg = Math.floor(35 * e.atkMult * player.armorMult);
             player.hp -= bDmg;
             addFloatingText(player.x, player.y - 24, `BOOM -${bDmg}`, '#ff1744');
             if (player.hp <= 0) handlePlayerDeath();
@@ -1110,49 +1163,48 @@ function update() {
       const spd = ((e.dashTimer % 140 > 100) ? e.speed * 2.6 : e.speed) * slowFactor;
       e.x += Math.cos(angle) * spd; e.y += Math.sin(angle) * spd;
 
-      if (e.skillTimer >= 145) {
+      // ボスの予告範囲攻撃（赤い警告サークルを生成）
+      if (e.skillTimer >= 135) {
         e.skillTimer = 0;
         playSE('boom');
-        cameraShake = 14;
+        cameraShake = 10;
+        const warnCount = e.isFinalBoss ? 3 : 2;
+        for (let w = 0; w < warnCount; w++) {
+          const offsetX = w === 0 ? 0 : (Math.random() - 0.5) * 180;
+          const offsetY = w === 0 ? 0 : (Math.random() - 0.5) * 180;
+          bossWarnings.push({
+            x: Math.max(-ARENA_HALF + 60, Math.min(ARENA_HALF - 60, player.x + offsetX)),
+            y: Math.max(-ARENA_HALF + 60, Math.min(ARENA_HALF - 60, player.y + offsetY)),
+            radius: e.isFinalBoss ? 95 : 80,
+            dmg: Math.floor((e.isFinalBoss ? 48 : 36) * e.atkMult),
+            timer: 55,
+            maxTimer: 55
+          });
+        }
         if (e.isFinalBoss) {
           for (let k = 0; k < 14; k++) {
             const a = (Math.PI * 2 / 14) * k + frameCount * 0.05;
-            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8, radius: 7, life: 150 });
-          }
-          if (enemies.length < 35) {
-            enemies.push({
-              x: e.x + 40, y: e.y, kind: 'ninja', isBoss: false, isElite: false,
-              radius: 15, speed: 3.1, hp: 110, maxHp: 110, knockbackResist: 0.4,
-              shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
-            });
-          }
-        } else {
-          slashes.push({ x: e.x, y: e.y, radius: 140, isShockwave: true, life: 18, maxLife: 18 });
-          if (distToPlayer < 140) {
-            const sDmg = Math.floor(30 * player.armorMult);
-            player.hp -= sDmg;
-            addFloatingText(player.x, player.y - 24, `SLAM -${sDmg}`, '#ff5252');
-            if (player.hp <= 0) handlePlayerDeath();
+            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5.0, vy: Math.sin(a) * 5.0, radius: 7, dmg: Math.floor(26 * e.atkMult), life: 150 });
           }
         }
       }
 
       e.shootTimer++;
-      if (e.shootTimer >= 85) {
+      if (e.shootTimer >= 80) {
         e.shootTimer = 0;
-        const shots = e.isFinalBoss ? 6 : 4;
+        const shots = e.isFinalBoss ? 7 : 5;
         for (let s = 0; s < shots; s++) {
-          const a = angle + (s - (shots - 1) / 2) * 0.25;
-          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8, radius: 7, life: 140 });
+          const a = angle + (s - (shots - 1) / 2) * 0.22;
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5.2, vy: Math.sin(a) * 5.2, radius: 7, dmg: Math.floor(24 * e.atkMult), life: 140 });
         }
       }
-    } else if (e.kind === 'spitter' || e.kind === 'laserBot' || e.kind === 'necro') {
+    } else if (e.kind === 'spitter' || e.kind === 'laserBot' || e.kind === 'necro' || e.kind === 'warlock') {
       if (distToPlayer > 180) { e.x += Math.cos(angle) * e.speed * slowFactor; e.y += Math.sin(angle) * e.speed * slowFactor; }
       if (e.kind === 'spitter') {
         e.shootTimer++;
-        if (e.shootTimer >= 120 && distToPlayer < 350) {
+        if (e.shootTimer >= 115 && distToPlayer < 350) {
           e.shootTimer = 0;
-          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.5, vy: Math.sin(angle) * 4.5, radius: 6, life: 120 });
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.8, vy: Math.sin(angle) * 4.8, radius: 6, dmg: Math.floor(20 * e.atkMult), life: 120 });
         }
       }
     } else {
@@ -1185,9 +1237,12 @@ function update() {
       player.x += (dxP / distP) * overlap * 0.65; player.y += (dyP / distP) * overlap * 0.65;
       e.x -= (dxP / distP) * overlap * 0.35; e.y -= (dyP / distP) * overlap * 0.35;
 
-      const touchDmg = (e.isBoss ? 1.65 : (e.isElite ? 1.3 : (e.kind === 'shield' ? 1.0 : 0.7))) * player.armorMult;
-      player.hp -= touchDmg;
-      if (player.hp <= 0) handlePlayerDeath();
+      if (player.invulnTimer <= 0) {
+        const baseTouch = e.isBoss ? 1.8 : (e.isElite ? 1.45 : (e.kind === 'titan' ? 1.35 : (e.kind === 'shield' ? 1.05 : 0.75)));
+        const touchDmg = baseTouch * e.atkMult * player.armorMult;
+        player.hp -= touchDmg;
+        if (player.hp <= 0) handlePlayerDeath();
+      }
     }
   }
 
@@ -1206,16 +1261,17 @@ function update() {
     if (eb.y < -ARENA_HALF + eb.radius || eb.y > ARENA_HALF - eb.radius) eb.vy *= -1;
     if (eb.life <= 0) { enemyBullets.splice(i, 1); continue; }
     if (Math.hypot(player.x - eb.x, player.y - eb.y) < player.radius + eb.radius) {
-      const dmg = Math.floor(20 * player.armorMult);
-      player.hp -= dmg;
-      cameraShake = 7;
-      addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
+      if (player.invulnTimer <= 0) {
+        const dmg = Math.floor((eb.dmg || 20) * player.armorMult);
+        player.hp -= dmg;
+        cameraShake = 7;
+        addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
+        if (player.hp <= 0) handlePlayerDeath();
+      }
       enemyBullets.splice(i, 1);
-      if (player.hp <= 0) handlePlayerDeath();
     }
   }
 
-  // 敵撃破（ド派手パーティクル爆発＆コンボ＆必殺ゲージ）
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
@@ -1250,8 +1306,9 @@ function update() {
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
         addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f', true);
       } else {
-        gems.push({ x: e.x, y: e.y, value: ['shield', 'laserBot', 'necro'].includes(e.kind) ? 12 : 4, isBig: ['shield', 'laserBot', 'necro'].includes(e.kind) });
-        if (Math.random() < 0.15) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
+        const isStrong = ['shield', 'laserBot', 'necro', 'titan', 'assassin', 'warlock'].includes(e.kind);
+        gems.push({ x: e.x, y: e.y, value: isStrong ? 14 : 4, isBig: isStrong });
+        if (Math.random() < 0.16) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
       }
     }
   }
@@ -1272,7 +1329,7 @@ function update() {
         return;
       } else if (it.type === 'coin') {
         playSE('gem');
-        const gain = Math.floor(15 * coinMult);
+        const gain = Math.floor((15 + selectedStage * 4) * coinMult);
         battleCoins += gain;
         addFloatingText(player.x, player.y - 24, `+${gain}🪙`, '#ffe57f');
       } else if (it.type === 'bomb') {
@@ -1287,7 +1344,7 @@ function update() {
         for (const g of gems) g.magnetized = true;
       } else if (it.type === 'meat') {
         playSE('gem');
-        const healAmt = Math.floor(50 * player.healMult);
+        const healAmt = Math.floor(player.maxHp * 0.32 * player.healMult);
         player.hp = Math.min(player.maxHp, player.hp + healAmt);
         addFloatingText(player.x, player.y - 30, `+${healAmt} HP`, '#69f0ae');
       }
@@ -1331,9 +1388,11 @@ function update() {
 }
 
 function handlePlayerDeath() {
+  if (isGameOver) return;
   if (player.hasRevive) {
     player.hasRevive = false;
     player.hp = player.maxHp;
+    player.invulnTimer = 90; // 復活後1.5秒間の無敵時間
     screenFlash = 16;
     cameraShake = 18;
     playSE('levelup');
@@ -1351,11 +1410,11 @@ function triggerStageClear() {
   isGameOver = true;
   playSE('levelup');
   const clearedStage = selectedStage;
-  const gemReward = gameMode === 'bossRush' ? 300 : (gameMode === 'hyper' ? 250 : (100 + clearedStage * 50));
-  const coinReward = 150 + clearedStage * 100 + battleCoins;
+  const gemReward = gameMode === 'bossRush' ? 300 : (gameMode === 'hyper' ? 250 : (100 + clearedStage * 60));
+  const coinReward = 200 + clearedStage * 150 + battleCoins;
   saveData.gems += gemReward;
   saveData.coins += coinReward;
-  if (gameMode === 'normal' && clearedStage === saveData.maxStage) {
+  if (gameMode === 'normal' && clearedStage === saveData.maxStage && saveData.maxStage < MAX_STAGE_LIMIT) {
     saveData.maxStage++;
     selectedStage = saveData.maxStage;
   }
