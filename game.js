@@ -1,4 +1,4 @@
-// メインゲームループ・Ver.4.0（新武器2種＋全12武器専用ド派手ULTイラスト＆カットイン＋ハードコア敵強化）
+// メインゲームループ・Ver.5.0（新武器2種追加：全14武器＋💎ダイヤドロップ大幅増量＋敵HP特化バランス）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -13,6 +13,7 @@ let frameCount = 0;
 let playFrames = 0;
 let killCount = 0;
 let battleCoins = 0;
+let battleGems = 0;
 let screenFlash = 0;
 let cameraShake = 0;
 let comboCount = 0;
@@ -78,8 +79,10 @@ const WEAPON_ULTS = {
   chaos: { name: '魂の裁決・魔剣ストーム', icon: '👑', color: '#d500f9' },
   voidgloves: { name: '覇王・百烈真空拳', icon: '👊', color: '#ff1744' },
   railgun: { name: 'サテライト・イオンクラッシュ', icon: '🛰️', color: '#00e5ff' },
+  frostscythe: { name: '絶対零度・コキュートス', icon: '❄️', color: '#84ffff' },
   twinlance: { name: '天罰・星辰メテオシャワー', icon: '🌠', color: '#00e5ff' },
-  amaterasu: { name: '神降ろし・天照大御神', icon: '☀️', color: '#ffd54f' }
+  amaterasu: { name: '神降ろし・天照大御神', icon: '☀️', color: '#ffd54f' },
+  grimoire: { name: '黙示録・アポカリプス', icon: '📕', color: '#ea80fc' }
 };
 
 function spawnParticles(x, y, color, count = 8, speed = 5) {
@@ -111,6 +114,7 @@ function startGame(mode = 'normal') {
   playFrames = 0;
   killCount = 0;
   battleCoins = 0;
+  battleGems = 0;
   cameraShake = 0;
   comboCount = 0;
   comboTimer = 0;
@@ -224,7 +228,6 @@ function activateWeaponUlt() {
   const wId = player.weaponId;
   const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技', icon: '🔥', color: '#ffd54f' };
 
-  // 画面中央カットイン発動
   ultCutin = { name: ultInfo.name, icon: ultInfo.icon, color: ultInfo.color, timer: 55, maxTimer: 55 };
   spawnParticles(player.x, player.y, ultInfo.color, 45, 10);
 
@@ -322,6 +325,14 @@ function activateWeaponUlt() {
         }
       }, s * 95);
     }
+  } else if (wId === 'frostscythe') {
+    // 【新武器】フロストサイズ：絶対零度・コキュートス（全敵凍結＆大ダメージ）
+    playSE('boom');
+    addUltEffect('frost_cocytus', player.x, player.y, 48);
+    slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(0, 229, 255, 0.45)', dmg: player.baseDamage * 7.0, knockback: 35, life: 18, maxLife: 18 });
+    for (const e of enemies) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) < 480) e.slowTimer = 240;
+    }
   } else if (wId === 'twinlance') {
     playSE('boom');
     for (let m = 0; m < 10; m++) {
@@ -352,6 +363,30 @@ function activateWeaponUlt() {
         radius: 18, dmg: player.baseDamage * 4.5, pierce: 99, life: 75, isSacredOrb: true, color: '#ffd54f'
       });
     }
+  } else if (wId === 'grimoire') {
+    // 【新武器】終焉の魔導書：黙示録・アポカリプス
+    playSE('boom');
+    addUltEffect('grimoire_apocalypse', player.x, player.y, 55);
+    for (let s = 0; s < 9; s++) {
+      const target = enemies[s % Math.max(1, enemies.length)];
+      const sx = target ? target.x : player.x + (Math.random() - 0.5) * 360;
+      const sy = target ? target.y : player.y + (Math.random() - 0.5) * 360;
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        playSE('boom');
+        addUltEffect('railgun_orbital', sx, sy, 28);
+        for (const e of enemies) {
+          if (Math.hypot(e.x - sx, e.y - sy) < 120 + e.radius) damageEnemy(e, player.baseDamage * 7.2);
+        }
+      }, s * 75);
+    }
+    for (let i = 0; i < 20; i++) {
+      const a = (Math.PI * 2 / 20) * i;
+      bullets.push({
+        x: player.x, y: player.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
+        radius: 14, dmg: player.baseDamage * 4.8, pierce: 12, life: 95, isGrimoireOrb: true, isHomingSword: true, color: '#ea80fc'
+      });
+    }
   }
 }
 
@@ -367,6 +402,7 @@ function returnHome() {
 
 function quitToHome() {
   saveData.coins += battleCoins;
+  saveData.gems += battleGems;
   saveGame();
   returnHome();
 }
@@ -379,7 +415,7 @@ function triggerHordeRush() {
   setTimeout(() => banner.style.display = 'none', 3500);
 
   const sInfo = getStageInfo(selectedStage);
-  const rushCount = Math.min(70, 48 + Math.floor(selectedStage * 0.5));
+  const rushCount = Math.min(65, 45 + Math.floor(selectedStage * 0.4));
 
   for (let i = 0; i < rushCount; i++) {
     const side = i % 4;
@@ -401,7 +437,7 @@ function triggerHordeRush() {
       x: rx, y: ry,
       kind: k, isBoss: false, isElite: false,
       radius: k === 'titan' ? 25 : 15,
-      speed: (k === 'assassin' ? 3.6 : (k === 'ninja' ? 3.3 : (k === 'titan' ? 1.7 : 2.6))) + sInfo.spdBonus,
+      speed: (k === 'assassin' ? 3.2 : (k === 'ninja' ? 2.9 : (k === 'titan' ? 1.55 : 2.3))) + sInfo.spdBonus,
       hp: Math.floor(baseHp * sInfo.hpMult),
       maxHp: Math.floor(baseHp * sInfo.hpMult),
       atkMult: sInfo.atkMult,
@@ -441,20 +477,20 @@ function spawnEnemy() {
   else if (elapsedSec > 5 && r < 0.95) { kind = 'charger'; }
 
   let baseHp = 85;
-  let spd = 2.05;
+  let spd = 1.9;
   let rad = 15;
   let kbResist = 0.75;
 
-  if (isElite) { baseHp = 1100; spd = 2.25; rad = 30; kbResist = 0; }
-  else if (kind === 'titan') { baseHp = 680; spd = 1.65; rad = 25; kbResist = 0.05; }
-  else if (kind === 'assassin') { baseHp = 220; spd = 3.7; rad = 16; kbResist = 0.25; }
-  else if (kind === 'warlock') { baseHp = 380; spd = 1.5; rad = 19; kbResist = 0.15; }
-  else if (kind === 'ninja') { baseHp = 150; spd = 3.3; rad = 15; kbResist = 0.35; }
-  else if (kind === 'laserBot') { baseHp = 320; spd = 1.25; rad = 20; kbResist = 0; }
-  else if (kind === 'necro') { baseHp = 250; spd = 1.45; rad = 18; kbResist = 0.25; }
-  else if (kind === 'shield') { baseHp = 400; spd = 1.6; rad = 21; kbResist = 0; }
-  else if (kind === 'bomber') { baseHp = 120; spd = 2.95; rad = 16; kbResist = 0.4; }
-  else if (kind === 'charger') { baseHp = 260; spd = 2.6; rad = 22; kbResist = 0.08; }
+  if (isElite) { baseHp = 1100; spd = 2.05; rad = 30; kbResist = 0; }
+  else if (kind === 'titan') { baseHp = 680; spd = 1.5; rad = 25; kbResist = 0.05; }
+  else if (kind === 'assassin') { baseHp = 220; spd = 3.25; rad = 16; kbResist = 0.25; }
+  else if (kind === 'warlock') { baseHp = 380; spd = 1.4; rad = 19; kbResist = 0.15; }
+  else if (kind === 'ninja') { baseHp = 150; spd = 2.95; rad = 15; kbResist = 0.35; }
+  else if (kind === 'laserBot') { baseHp = 320; spd = 1.15; rad = 20; kbResist = 0; }
+  else if (kind === 'necro') { baseHp = 250; spd = 1.35; rad = 18; kbResist = 0.25; }
+  else if (kind === 'shield') { baseHp = 400; spd = 1.5; rad = 21; kbResist = 0; }
+  else if (kind === 'bomber') { baseHp = 120; spd = 2.65; rad = 16; kbResist = 0.4; }
+  else if (kind === 'charger') { baseHp = 260; spd = 2.35; rad = 22; kbResist = 0.08; }
 
   enemies.push({
     x: rx, y: ry,
@@ -472,7 +508,7 @@ function spawnEnemy() {
 
 function spawnBoss(isFinal) {
   const sInfo = getStageInfo(selectedStage);
-  const baseHp = isFinal ? 15000 : 4800;
+  const baseHp = isFinal ? 16000 : 5200;
   const maxHp = Math.floor(baseHp * sInfo.hpMult);
 
   bossArena = true;
@@ -483,7 +519,7 @@ function spawnBoss(isFinal) {
     kind: isFinal ? 'finalBoss' : 'midBoss',
     isBoss: true, isFinalBoss: isFinal, isElite: false,
     radius: isFinal ? 48 : 38,
-    speed: (isFinal ? 2.25 : 2.1) + sInfo.spdBonus,
+    speed: (isFinal ? 2.0 : 1.9) + sInfo.spdBonus,
     hp: maxHp, maxHp: maxHp,
     atkMult: sInfo.atkMult,
     knockbackResist: 0,
@@ -525,21 +561,22 @@ function addFloatingText(x, y, text, color = '#fff', isCrit = false) {
   floatingTexts.push({ x, y, text, color, isCrit, life: isCrit ? 40 : 30 });
 }
 
-function damageEnemy(e, rawDmg) {
+function damageEnemy(e, rawDmg, applyFrost = false) {
   const critChance = saveData.selectedSurvivor === 'yang' ? 0.35 : 0.18;
   const isCrit = Math.random() < critChance;
   const dmg = Math.floor(rawDmg * player.damageMult * (isCrit ? 2.5 : 1.0));
   e.hp -= dmg;
   e.hitFlash = 4;
+  if (applyFrost) e.slowTimer = Math.max(e.slowTimer, 110);
 
-  spawnParticles(e.x, e.y, isCrit ? '#ffd54f' : '#80d8ff', isCrit ? 7 : 3, isCrit ? 6 : 3.5);
+  spawnParticles(e.x, e.y, applyFrost ? '#84ffff' : (isCrit ? '#ffd54f' : '#80d8ff'), isCrit ? 7 : 3, isCrit ? 6 : 3.5);
   if (isCrit && cameraShake < 4) cameraShake = 3;
 
   addFloatingText(
     e.x + (Math.random() - 0.5) * 16,
     e.y - e.radius,
-    isCrit ? `CRIT ${dmg}!` : dmg,
-    isCrit ? '#ffd54f' : (e.isBoss ? '#ffea00' : '#ffffff'),
+    isCrit ? 'CRIT ' + dmg + '!' : dmg,
+    applyFrost ? '#84ffff' : (isCrit ? '#ffd54f' : (e.isBoss ? '#ffea00' : '#ffffff')),
     isCrit
   );
 }
@@ -553,7 +590,7 @@ function hitCratesAt(x, y, r, dmg) {
       if (c.hp <= 0) {
         playSE('hit');
         spawnParticles(c.x, c.y, '#d7ccc8', 12, 5);
-        const dropTypes = ['meat', 'bomb', 'magnet', 'coin', 'coin'];
+        const dropTypes = ['meat', 'bomb', 'magnet', 'coin', 'diamond', 'diamond'];
         const t = dropTypes[Math.floor(Math.random() * dropTypes.length)];
         items.push({ x: c.x, y: c.y, type: t, radius: 16 });
         crates.splice(i, 1);
@@ -606,7 +643,7 @@ function update() {
         const wDmg = Math.floor(w.dmg * player.armorMult);
         player.hp -= wDmg;
         player.invulnTimer = 25;
-        addFloatingText(player.x, player.y - 26, `CRITICAL HIT -${wDmg}`, '#ff1744', true);
+        addFloatingText(player.x, player.y - 26, 'CRITICAL HIT -' + wDmg, '#ff1744', true);
         if (player.hp <= 0) handlePlayerDeath();
       }
       bossWarnings.splice(i, 1);
@@ -712,7 +749,7 @@ function update() {
   const baseRate = gameMode === 'hyper' ? 14 : Math.max(10, 23 - Math.floor(selectedStage * 0.28));
   const spawnRate = finalBossSpawned ? 36 : Math.max(5, baseRate - Math.floor(elapsedSec / 6));
   if (frameCount % spawnRate === 0 && enemies.length < 150) spawnEnemy();
-  if (frameCount % 320 === 0 && crates.length < 8) spawnCrate();
+  if (frameCount % 300 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
@@ -724,12 +761,39 @@ function update() {
     const target = getNearestEnemy();
     const fireAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.aimAngle;
 
-    if (target || ['bat', 'katana', 'lightchaser', 'voidpower', 'voidgloves', 'twinlance', 'railgun', 'amaterasu'].includes(player.weaponId)) {
+    if (target || ['bat', 'katana', 'lightchaser', 'voidpower', 'voidgloves', 'twinlance', 'railgun', 'amaterasu', 'frostscythe', 'grimoire'].includes(player.weaponId)) {
       player.attackTimer = 0;
       const isMainEvo = evoState.mainWeapon;
       const count = 1 + player.extraProjectiles + (isMainEvo ? 2 : 0);
 
-      if (player.weaponId === 'railgun') {
+      if (player.weaponId === 'frostscythe') {
+        playSE('slash');
+        for (let i = 0; i < count; i++) {
+          const a = fireAngle + (i - (count - 1) / 2) * 0.22;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 11 * spdMult, vy: Math.sin(a) * 11 * spdMult,
+            radius: isMainEvo ? 34 : 24, dmg: player.baseDamage * (isMainEvo ? 1.65 : 1),
+            pierce: 99, life: 52, isFrostScythe: true, applyFrost: true, color: '#00e5ff'
+          });
+        }
+      } else if (player.weaponId === 'grimoire') {
+        playSE('slash');
+        for (let i = 0; i < count + 2; i++) {
+          const a = fireAngle + (Math.PI * 2 / (count + 2)) * i;
+          bullets.push({
+            x: player.x, y: player.y, vx: Math.cos(a) * 10 * spdMult, vy: Math.sin(a) * 10 * spdMult,
+            radius: isMainEvo ? 18 : 13, dmg: player.baseDamage * (isMainEvo ? 1.75 : 1),
+            pierce: 8, life: 68, isGrimoireOrb: true, isHomingSword: true, color: '#ea80fc'
+          });
+        }
+        if (isMainEvo && enemies.length > 0) {
+          const t = enemies[Math.floor(Math.random() * enemies.length)];
+          if (t) {
+            damageEnemy(t, player.baseDamage * 2.2);
+            slashes.push({ x: t.x, y: t.y, isLightning: true, life: 10, maxLife: 10 });
+          }
+        }
+      } else if (player.weaponId === 'railgun') {
         playSE('shoot');
         for (let i = 0; i < count; i++) {
           const a = fireAngle + (i - (count - 1) / 2) * 0.12;
@@ -879,7 +943,6 @@ function update() {
       }
     }
   }
-
   if (player.boomerangLv > 0) {
     player.boomerangTimer++;
     const cd = evoState.boomerang ? 45 : Math.max(55, 115 - player.boomerangLv * 10);
@@ -1007,8 +1070,7 @@ function update() {
     hitCratesAt(player.x, player.y, fRadius, fDmg);
     for (const e of enemies) {
       if (Math.hypot(e.x - player.x, e.y - player.y) < fRadius + e.radius) {
-        damageEnemy(e, fDmg);
-        if (evoState.forceField) e.slowTimer = 30;
+        damageEnemy(e, fDmg, evoState.forceField);
       }
     }
   }
@@ -1154,7 +1216,7 @@ function update() {
         if (!b.hitList) b.hitList = new Set();
         if (!b.hitList.has(e)) {
           b.hitList.add(e);
-          damageEnemy(e, b.dmg);
+          damageEnemy(e, b.dmg, b.applyFrost);
           b.pierce--;
           if (b.pierce <= 0) { bullets.splice(i, 1); break; }
         }
@@ -1171,13 +1233,13 @@ function update() {
     if (e.hitFlash > 0) e.hitFlash--;
     if (e.slowTimer > 0) e.slowTimer--;
 
-    const slowFactor = e.slowTimer > 0 ? 0.55 : 1.0;
+    const slowFactor = e.slowTimer > 0 ? 0.5 : 1.0;
     const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
 
     if (e.kind === 'ninja' || e.kind === 'assassin') {
       e.warpTimer++;
-      const cd = e.kind === 'assassin' ? 85 : 110;
+      const cd = e.kind === 'assassin' ? 95 : 115;
       if (e.warpTimer >= cd && distToPlayer > 85) {
         e.warpTimer = 0;
         spawnParticles(e.x, e.y, e.kind === 'assassin' ? '#00e5ff' : '#ce93d8', 10, 4);
@@ -1201,7 +1263,7 @@ function update() {
             x: e.x + Math.cos(e.aimAngle) * step * 35,
             y: e.y + Math.sin(e.aimAngle) * step * 35,
             vx: Math.cos(e.aimAngle) * 10, vy: Math.sin(e.aimAngle) * 10,
-            radius: 8, dmg: Math.floor(24 * e.atkMult), life: 22
+            radius: 8, dmg: Math.floor(20 * e.atkMult), life: 22
           });
         }
         e.chargeTimer = 0;
@@ -1210,15 +1272,15 @@ function update() {
 
     if (e.kind === 'necro' || e.kind === 'warlock') {
       e.shootTimer++;
-      const cd = e.kind === 'warlock' ? 115 : 150;
+      const cd = e.kind === 'warlock' ? 120 : 150;
       if (e.shootTimer >= cd) {
         e.shootTimer = 0;
         const spread = e.kind === 'warlock' ? 2 : 1;
         for (let s = -spread; s <= spread; s++) {
           enemyBullets.push({
             x: e.x, y: e.y,
-            vx: Math.cos(angle + s * 0.22) * 5.2, vy: Math.sin(angle + s * 0.22) * 5.2,
-            radius: 7, dmg: Math.floor(22 * e.atkMult), life: 120
+            vx: Math.cos(angle + s * 0.22) * 5.0, vy: Math.sin(angle + s * 0.22) * 5.0,
+            radius: 7, dmg: Math.floor(18 * e.atkMult), life: 120
           });
         }
         if (enemies.length < 120) {
@@ -1226,7 +1288,7 @@ function update() {
           enemies.push({
             x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 30,
             kind: e.kind === 'warlock' ? 'assassin' : 'normal', isBoss: false, isElite: false,
-            radius: 14, speed: 2.3 + sInfo.spdBonus,
+            radius: 14, speed: 2.1 + sInfo.spdBonus,
             hp: Math.floor(75 * sInfo.hpMult), maxHp: Math.floor(75 * sInfo.hpMult),
             atkMult: sInfo.atkMult, knockbackResist: 0.7,
             shootTimer: 0, fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0, hitFlash: 0, slowTimer: 0
@@ -1244,9 +1306,9 @@ function update() {
           spawnParticles(e.x, e.y, '#ff1744', 24, 7);
           slashes.push({ x: e.x, y: e.y, radius: 80, isShockwave: true, life: 12, maxLife: 12 });
           if (distToPlayer < 80 && player.invulnTimer <= 0) {
-            const bDmg = Math.floor(38 * e.atkMult * player.armorMult);
+            const bDmg = Math.floor(32 * e.atkMult * player.armorMult);
             player.hp -= bDmg;
-            addFloatingText(player.x, player.y - 24, `BOOM -${bDmg}`, '#ff1744');
+            addFloatingText(player.x, player.y - 24, 'BOOM -' + bDmg, '#ff1744');
             if (player.hp <= 0) handlePlayerDeath();
           }
           enemies.splice(i, 1);
@@ -1258,7 +1320,7 @@ function update() {
     if (e.isBoss) {
       e.dashTimer++;
       e.skillTimer++;
-      const spd = ((e.dashTimer % 140 > 100) ? e.speed * 2.6 : e.speed) * slowFactor;
+      const spd = ((e.dashTimer % 140 > 100) ? e.speed * 2.4 : e.speed) * slowFactor;
       e.x += Math.cos(angle) * spd; e.y += Math.sin(angle) * spd;
 
       if (e.skillTimer >= 135) {
@@ -1273,7 +1335,7 @@ function update() {
             x: Math.max(-ARENA_HALF + 60, Math.min(ARENA_HALF - 60, player.x + offsetX)),
             y: Math.max(-ARENA_HALF + 60, Math.min(ARENA_HALF - 60, player.y + offsetY)),
             radius: e.isFinalBoss ? 95 : 80,
-            dmg: Math.floor((e.isFinalBoss ? 52 : 38) * e.atkMult),
+            dmg: Math.floor((e.isFinalBoss ? 42 : 30) * e.atkMult),
             timer: 55,
             maxTimer: 55
           });
@@ -1281,7 +1343,7 @@ function update() {
         if (e.isFinalBoss) {
           for (let k = 0; k < 14; k++) {
             const a = (Math.PI * 2 / 14) * k + frameCount * 0.05;
-            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5.0, vy: Math.sin(a) * 5.0, radius: 7, dmg: Math.floor(28 * e.atkMult), life: 150 });
+            enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8, radius: 7, dmg: Math.floor(22 * e.atkMult), life: 150 });
           }
         }
       }
@@ -1292,7 +1354,7 @@ function update() {
         const shots = e.isFinalBoss ? 7 : 5;
         for (let s = 0; s < shots; s++) {
           const a = angle + (s - (shots - 1) / 2) * 0.22;
-          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5.2, vy: Math.sin(a) * 5.2, radius: 7, dmg: Math.floor(26 * e.atkMult), life: 140 });
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5.0, vy: Math.sin(a) * 5.0, radius: 7, dmg: Math.floor(20 * e.atkMult), life: 140 });
         }
       }
     } else if (e.kind === 'spitter' || e.kind === 'laserBot' || e.kind === 'necro' || e.kind === 'warlock') {
@@ -1301,7 +1363,7 @@ function update() {
         e.shootTimer++;
         if (e.shootTimer >= 115 && distToPlayer < 350) {
           e.shootTimer = 0;
-          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.8, vy: Math.sin(angle) * 4.8, radius: 6, dmg: Math.floor(22 * e.atkMult), life: 120 });
+          enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 4.6, vy: Math.sin(angle) * 4.6, radius: 6, dmg: Math.floor(18 * e.atkMult), life: 120 });
         }
       }
     } else {
@@ -1335,7 +1397,7 @@ function update() {
       e.x -= (dxP / distP) * overlap * 0.35; e.y -= (dyP / distP) * overlap * 0.35;
 
       if (player.invulnTimer <= 0) {
-        const baseTouch = e.isBoss ? 2.1 : (e.isElite ? 1.65 : (e.kind === 'titan' ? 1.5 : (e.kind === 'shield' ? 1.15 : 0.85)));
+        const baseTouch = e.isBoss ? 1.6 : (e.isElite ? 1.3 : (e.kind === 'titan' ? 1.2 : (e.kind === 'shield' ? 0.95 : 0.7)));
         const touchDmg = baseTouch * e.atkMult * player.armorMult;
         player.hp -= touchDmg;
         if (player.hp <= 0) handlePlayerDeath();
@@ -1345,7 +1407,7 @@ function update() {
 
   if (activeBoss) {
     document.getElementById('boss-hud').style.display = 'block';
-    document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+    document.getElementById('boss-hp-bar').style.width = Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100) + '%';
   } else {
     document.getElementById('boss-hud').style.display = 'none';
     bossArena = false;
@@ -1359,10 +1421,10 @@ function update() {
     if (eb.life <= 0) { enemyBullets.splice(i, 1); continue; }
     if (Math.hypot(player.x - eb.x, player.y - eb.y) < player.radius + eb.radius) {
       if (player.invulnTimer <= 0) {
-        const dmg = Math.floor((eb.dmg || 22) * player.armorMult);
+        const dmg = Math.floor((eb.dmg || 18) * player.armorMult);
         player.hp -= dmg;
         cameraShake = 7;
-        addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ff5252');
+        addFloatingText(player.x, player.y - 20, '-' + dmg, '#ff5252');
         if (player.hp <= 0) handlePlayerDeath();
       }
       enemyBullets.splice(i, 1);
@@ -1396,16 +1458,21 @@ function update() {
         screenFlash = 14;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
-        addFloatingText(e.x, e.y - 20, 'TREASURE!', '#ffd54f', true);
+        items.push({ x: e.x + 20, y: e.y, type: 'diamond', radius: 16, amount: 30 });
+        addFloatingText(e.x, e.y - 20, 'TREASURE & 💎!', '#ffd54f', true);
       } else if (e.isElite) {
         playSE('levelup');
         gems.push({ x: e.x, y: e.y, value: 25, isBig: true });
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
-        addFloatingText(e.x, e.y - 20, 'ELITE DROP!', '#ffd54f', true);
+        items.push({ x: e.x - 14, y: e.y, type: 'diamond', radius: 15, amount: 15 });
+        addFloatingText(e.x, e.y - 20, 'ELITE 💎 DROP!', '#00e5ff', true);
       } else {
         const isStrong = ['shield', 'laserBot', 'necro', 'titan', 'assassin', 'warlock'].includes(e.kind);
         gems.push({ x: e.x, y: e.y, value: isStrong ? 14 : 4, isBig: isStrong });
         if (Math.random() < 0.16) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
+        if (Math.random() < (isStrong ? 0.14 : 0.04)) {
+          items.push({ x: e.x - 8, y: e.y, type: 'diamond', radius: 14, amount: isStrong ? 8 : 4 });
+        }
       }
     }
   }
@@ -1414,9 +1481,9 @@ function update() {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     const dist = Math.hypot(player.x - it.x, player.y - it.y);
-    if (it.type === 'coin' && dist < player.magnetRange) {
+    if ((it.type === 'coin' || it.type === 'diamond') && dist < player.magnetRange) {
       const a = Math.atan2(player.y - it.y, player.x - it.x);
-      it.x += Math.cos(a) * 9; it.y += Math.sin(a) * 9;
+      it.x += Math.cos(a) * 9.5; it.y += Math.sin(a) * 9.5;
     }
 
     if (dist < player.radius + it.radius) {
@@ -1424,11 +1491,16 @@ function update() {
         items.splice(i, 1);
         startChestRoulette();
         return;
+      } else if (it.type === 'diamond') {
+        playSE('gem');
+        const gemGain = it.amount || (5 + Math.floor(selectedStage * 0.5));
+        battleGems += gemGain;
+        addFloatingText(player.x, player.y - 26, '+' + gemGain + '💎', '#00e5ff', true);
       } else if (it.type === 'coin') {
         playSE('gem');
         const gain = Math.floor((15 + selectedStage * 4) * coinMult);
         battleCoins += gain;
-        addFloatingText(player.x, player.y - 24, `+${gain}🪙`, '#ffe57f');
+        addFloatingText(player.x, player.y - 24, '+' + gain + '🪙', '#ffe57f');
       } else if (it.type === 'bomb') {
         screenFlash = 14; cameraShake = 18; playSE('boom');
         addFloatingText(player.x, player.y - 30, 'MEGA BOOM!!', '#ff5252', true);
@@ -1443,7 +1515,7 @@ function update() {
         playSE('gem');
         const healAmt = Math.floor(player.maxHp * 0.32 * player.healMult);
         player.hp = Math.min(player.maxHp, player.hp + healAmt);
-        addFloatingText(player.x, player.y - 30, `+${healAmt} HP`, '#69f0ae');
+        addFloatingText(player.x, player.y - 30, '+' + healAmt + ' HP', '#69f0ae');
       }
       items.splice(i, 1);
     }
@@ -1475,13 +1547,13 @@ function update() {
     if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
   }
 
-  document.getElementById('xp-bar').style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
-  document.getElementById('lv-text').innerText = `LV.${player.lv}`;
-  document.getElementById('kill-text').innerText = `💀 ${killCount}`;
-  document.getElementById('battle-coin-text').innerText = `🪙 ${battleCoins}`;
+  document.getElementById('xp-bar').style.width = Math.min(100, (player.xp / player.nextXp) * 100) + '%';
+  document.getElementById('lv-text').innerText = 'LV.' + player.lv;
+  document.getElementById('kill-text').innerText = '💀 ' + killCount;
+  document.getElementById('battle-coin-text').innerText = '🪙 ' + battleCoins + ' / 💎 ' + battleGems;
   const min = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const sec = String(elapsedSec % 60).padStart(2, '0');
-  document.getElementById('time-text').innerText = `${min}:${sec} / 03:00`;
+  document.getElementById('time-text').innerText = min + ':' + sec + ' / 03:00';
 }
 
 function handlePlayerDeath() {
@@ -1507,8 +1579,9 @@ function triggerStageClear() {
   isGameOver = true;
   playSE('levelup');
   const clearedStage = selectedStage;
-  const gemReward = gameMode === 'bossRush' ? 300 : (gameMode === 'hyper' ? 250 : (100 + clearedStage * 60));
-  const coinReward = 200 + clearedStage * 150 + battleCoins;
+  const baseGem = gameMode === 'bossRush' ? 600 : (gameMode === 'hyper' ? 500 : (250 + clearedStage * 120));
+  const gemReward = baseGem + battleGems;
+  const coinReward = 250 + clearedStage * 180 + battleCoins;
   saveData.gems += gemReward;
   saveData.coins += coinReward;
   if (gameMode === 'normal' && clearedStage === saveData.maxStage && saveData.maxStage < MAX_STAGE_LIMIT) {
@@ -1517,24 +1590,24 @@ function triggerStageClear() {
   }
   saveGame();
 
-  const title = gameMode === 'normal' ? `STAGE ${clearedStage} CLEAR!` : 'CHALLENGE CLEAR!';
+  const title = gameMode === 'normal' ? 'STAGE ' + clearedStage + ' CLEAR!' : 'CHALLENGE CLEAR!';
   document.getElementById('result-title').innerText = title;
   document.getElementById('result-title').style.color = '#ffd54f';
-  document.getElementById('result-detail').innerHTML = `撃破数: ${killCount}体<br>報酬: <span style="color:#84ffff;">💎+${gemReward}</span> / <span style="color:#ffe57f;">🪙+${coinReward}</span>`;
+  document.getElementById('result-detail').innerHTML = '撃破数: ' + killCount + '体<br>報酬: <span style="color:#84ffff;">💎+' + gemReward + '</span> (拾得💎' + battleGems + ') / <span style="color:#ffe57f;">🪙+' + coinReward + '</span>';
   document.getElementById('result-modal').style.display = 'flex';
 }
 
 function triggerGameOver() {
   isGameOver = true;
   playSE('boom');
-  const gemBonus = Math.floor(killCount * 0.4);
+  const gemBonus = Math.floor(killCount * 1.2) + battleGems;
   saveData.gems += gemBonus;
   saveData.coins += battleCoins;
   saveGame();
 
   document.getElementById('result-title').innerText = 'GAME OVER';
   document.getElementById('result-title').style.color = '#ff5252';
-  document.getElementById('result-detail').innerHTML = `生存時間: ${document.getElementById('time-text').innerText.split(' ')[0]} / 撃破数: ${killCount}体<br>獲得: <span style="color:#84ffff;">💎+${gemBonus}</span> / <span style="color:#ffe57f;">🪙+${battleCoins}</span>`;
+  document.getElementById('result-detail').innerHTML = '生存時間: ' + document.getElementById('time-text').innerText.split(' ')[0] + ' / 撃破数: ' + killCount + '体<br>獲得: <span style="color:#84ffff;">💎+' + gemBonus + '</span> (拾得💎' + battleGems + ') / <span style="color:#ffe57f;">🪙+' + battleCoins + '</span>';
   document.getElementById('result-modal').style.display = 'flex';
 }
 
