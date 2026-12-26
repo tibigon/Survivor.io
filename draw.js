@@ -1,11 +1,33 @@
-// 描画処理専用ファイル（Ver.4.0 新武器2種＋全12武器専用ド派手ULTイラスト＋必殺カットイン演出）
+// 描画処理専用ファイル（Ver.5.0 新武器2種追加：全14武器イラスト＋専用ULTエフェクト＋💎ダイヤドロップ描画）
 
 function drawWeaponArt(targetCtx, facingDir, weaponId, isEvoMain) {
   targetCtx.save();
   targetCtx.translate(facingDir * 8, 4);
   targetCtx.rotate(facingDir === 1 ? -0.45 : Math.PI + 0.45);
 
-  if (weaponId === 'amaterasu') {
+  if (weaponId === 'frostscythe') {
+    // 【S級】フロストサイズ（氷結の大鎌）
+    targetCtx.shadowColor = '#00e5ff'; targetCtx.shadowBlur = 14;
+    targetCtx.strokeStyle = '#80deea'; targetCtx.lineWidth = 3;
+    targetCtx.beginPath(); targetCtx.moveTo(-12, 0); targetCtx.lineTo(24, 0); targetCtx.stroke();
+    targetCtx.fillStyle = isEvoMain ? '#e0f7fa' : '#00e5ff';
+    targetCtx.beginPath();
+    targetCtx.moveTo(22, 0);
+    targetCtx.quadraticCurveTo(28, -16, 12, -22);
+    targetCtx.quadraticCurveTo(20, -10, 18, 0);
+    targetCtx.closePath();
+    targetCtx.fill();
+  } else if (weaponId === 'grimoire') {
+    // 【SS級】終焉の魔導書（グリモワール）
+    targetCtx.rotate(facingDir === 1 ? 0.45 : -Math.PI - 0.45);
+    targetCtx.shadowColor = '#d500f9'; targetCtx.shadowBlur = 16;
+    const bx = facingDir === 1 ? 6 : -20;
+    targetCtx.fillStyle = '#4a148c';
+    targetCtx.strokeStyle = '#ffd54f'; targetCtx.lineWidth = 2;
+    targetCtx.beginPath(); targetCtx.roundRect(bx, -10, 14, 18, 3); targetCtx.fill(); targetCtx.stroke();
+    targetCtx.fillStyle = '#ff1744';
+    targetCtx.beginPath(); targetCtx.arc(bx + 7, -1, 3, 0, Math.PI * 2); targetCtx.fill();
+  } else if (weaponId === 'amaterasu') {
     targetCtx.shadowColor = '#ffd54f'; targetCtx.shadowBlur = 16;
     targetCtx.fillStyle = '#ffd54f';
     targetCtx.fillRect(-3, -5, 4, 10);
@@ -106,7 +128,7 @@ function renderSurvivorSprite(targetCtx, x, y, scale, bobOffset, facingDir, weap
     targetCtx.fillStyle = '#ffcc80';
     targetCtx.beginPath(); targetCtx.arc(0, -10, 11, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
 
-    targetCtx.fillStyle = (['lightchaser', 'voidpower', 'chaos', 'twinlance', 'voidgloves', 'railgun', 'amaterasu'].includes(weaponId) || isEvoMain) ? '#ff1744' : surv.capColor;
+    targetCtx.fillStyle = (['lightchaser', 'voidpower', 'chaos', 'twinlance', 'voidgloves', 'railgun', 'amaterasu', 'frostscythe', 'grimoire'].includes(weaponId) || isEvoMain) ? '#ff1744' : surv.capColor;
     targetCtx.beginPath(); targetCtx.arc(0, -12, 11.5, Math.PI, 0); targetCtx.fill(); targetCtx.stroke();
     targetCtx.fillRect(-12, -13, 24, 4);
 
@@ -238,6 +260,12 @@ function drawEnemy(e) {
   else if (e.kind === 'midBoss') { bodyColor = '#4e342e'; headColor = '#a1887f'; }
   else if (e.kind === 'finalBoss') { bodyColor = '#311b92'; headColor = '#ea80fc'; }
 
+  // 凍結・スロウ中は青白く表示
+  if (e.slowTimer > 0 && e.hitFlash <= 0) {
+    bodyColor = '#00838f';
+    headColor = '#84ffff';
+  }
+
   ctx.fillStyle = e.hitFlash > 0 ? '#fff' : bodyColor;
   ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(-10, -4, 20, 16, 5); ctx.fill(); ctx.stroke();
@@ -287,13 +315,13 @@ function drawCrate(c) {
 function drawFieldItem(it) {
   ctx.save();
   ctx.translate(it.x, it.y + Math.sin(frameCount * 0.1) * 3);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.fillStyle = it.type === 'diamond' ? 'rgba(0, 229, 255, 0.35)' : 'rgba(255, 255, 255, 0.28)';
   ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
 
   ctx.font = '22px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const iconMap = { bomb: '💣', magnet: '🧲', meat: '🍖', chest: '🎁', coin: '🪙' };
+  const iconMap = { bomb: '💣', magnet: '🧲', meat: '🍖', chest: '🎁', coin: '🪙', diamond: '💎' };
   ctx.fillText(iconMap[it.type] || '✨', 0, 0);
   ctx.restore();
 }
@@ -328,7 +356,7 @@ function drawOffscreenIndicators() {
   }
 }
 
-// 全12武器の専用ド派手ULTイラスト描画（ultEffects）
+// 全14武器の専用ド派手ULTイラスト描画（ultEffects）
 function drawUltEffects() {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -341,7 +369,6 @@ function drawUltEffects() {
     ctx.translate(ef.x, ef.y);
 
     if (ef.type === 'kunai_vortex') {
-      // クナイ：高速回転する巨大手裏剣魔法陣
       ctx.rotate(t * 14);
       ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(0, 0, 150 * (0.4 + t * 0.6), 0, Math.PI * 2); ctx.stroke();
@@ -351,7 +378,6 @@ function drawUltEffects() {
         ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(180 * (0.5 + t * 0.5), 0); ctx.lineTo(0, 14); ctx.closePath(); ctx.fill();
       }
     } else if (ef.type === 'katana_cross') {
-      // カタナ：画面を切り裂く紅蓮の十文字次元斬イラスト
       const len = 460;
       [-0.65, 0.65].forEach(ang => {
         ctx.save();
@@ -363,7 +389,6 @@ function drawUltEffects() {
         ctx.restore();
       });
     } else if (ef.type === 'shotgun_cone') {
-      // ショットガン：灼熱のヘルファイア掃射コーン
       ctx.rotate(ef.angle || 0);
       const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 260);
       grad.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
@@ -372,7 +397,6 @@ function drawUltEffects() {
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 260, -0.55, 0.55); ctx.closePath(); ctx.fill();
     } else if (ef.type === 'revolver_lockon') {
-      // リボルバー：赤いスナイパー照準ロックオンマーク
       const r = 34 - t * 12;
       ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
@@ -381,7 +405,6 @@ function drawUltEffects() {
       ctx.moveTo(0, -r - 10); ctx.lineTo(0, r + 10);
       ctx.stroke();
     } else if (ef.type === 'bat_homerun') {
-      // 野球バット：巨大な黄金スイング軌跡＋星型インパクト
       ctx.rotate(t * 6);
       ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 14 * (1 - t * 0.5);
       ctx.beginPath(); ctx.arc(0, 0, 240 * (0.3 + t * 0.7), 0, Math.PI * 1.6); ctx.stroke();
@@ -391,7 +414,6 @@ function drawUltEffects() {
         ctx.beginPath(); ctx.arc(Math.cos(a) * 260 * t, Math.sin(a) * 260 * t, 9, 0, Math.PI * 2); ctx.fill();
       }
     } else if (ef.type === 'lightchaser_sword') {
-      // ライトチェイサー：天から突き刺さる巨大聖剣イラスト
       const dropY = -280 * (1 - Math.min(1, t * 2.5));
       ctx.translate(0, dropY);
       ctx.fillStyle = 'rgba(255, 213, 79, 0.45)';
@@ -402,7 +424,6 @@ function drawUltEffects() {
       ctx.fillRect(-55, -185, 110, 16);
       ctx.fillRect(-10, -240, 20, 55);
     } else if (ef.type === 'void_galaxy') {
-      // 破壊の力：銀河の渦巻きブラックホールイラスト
       ctx.rotate(-t * 8);
       for (let arm = 0; arm < 4; arm++) {
         ctx.rotate(Math.PI / 2);
@@ -417,7 +438,6 @@ function drawUltEffects() {
         ctx.stroke();
       }
     } else if (ef.type === 'chaos_blades') {
-      // 混沌の剣：放射状に展開する紫と紅の魔剣陣
       for (let i = 0; i < 12; i++) {
         ctx.save();
         ctx.rotate((Math.PI * 2 / 12) * i + t * 2);
@@ -428,7 +448,6 @@ function drawUltEffects() {
         ctx.restore();
       }
     } else if (ef.type === 'gloves_fist') {
-      // 破壊者の手甲：巨大な赤い気功拳インパクトイラスト
       ctx.rotate(ef.angle || 0);
       const punchX = 40 + t * 140;
       ctx.translate(punchX, 0);
@@ -438,7 +457,6 @@ function drawUltEffects() {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(10, 0, 52, -0.9, 0.9); ctx.stroke();
     } else if (ef.type === 'railgun_orbital') {
-      // プラズマレールガン：衛星軌道から降り注ぐ極太イオンレーザー柱
       const w = 68 * (1 - t * 0.6);
       ctx.fillStyle = 'rgba(0, 229, 255, 0.45)';
       ctx.fillRect(-w, -450, w * 2, 500);
@@ -447,7 +465,6 @@ function drawUltEffects() {
       ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.ellipse(0, 0, w * 1.5, w * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
     } else if (ef.type === 'twinlance_meteor') {
-      // 星滅の双槍：天から降り注ぐ巨大な流星イラスト
       const mx = (1 - t) * 180;
       const my = -(1 - t) * 320;
       ctx.translate(mx, my);
@@ -459,7 +476,6 @@ function drawUltEffects() {
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(-220, -24); ctx.lineTo(-220, 24); ctx.closePath(); ctx.fill();
     } else if (ef.type === 'amaterasu_sun') {
-      // 天叢雲の神器：黄金の日輪＆三種の神器魔法陣イラスト
       ctx.rotate(t * 3);
       const rad = 220 * Math.min(1, t * 2);
       ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 6;
@@ -476,6 +492,35 @@ function drawUltEffects() {
         ctx.lineTo(Math.cos(a + 0.12) * (rad + 45), Math.sin(a + 0.12) * (rad + 45));
         ctx.closePath(); ctx.fill();
       }
+    } else if (ef.type === 'frost_cocytus') {
+      // 【新武器】フロストサイズ：絶対零度の巨大氷結晶イラスト
+      ctx.rotate(t * 2.5);
+      const rad = 260 * Math.min(1, t * 2.2);
+      ctx.strokeStyle = '#84ffff'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.45)';
+        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(rad, 0); ctx.lineTo(0, 16); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(rad * 0.5, 0); ctx.lineTo(rad * 0.75, -28); ctx.moveTo(rad * 0.5, 0); ctx.lineTo(rad * 0.75, 28); ctx.stroke();
+      }
+    } else if (ef.type === 'grimoire_apocalypse') {
+      // 【新武器】終焉の魔導書：巨大な六芒星魔法陣＆黙示録の光柱イラスト
+      ctx.rotate(-t * 2);
+      const rad = 240 * Math.min(1, t * 2);
+      ctx.strokeStyle = '#ea80fc'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+      for (let tri = 0; tri < 2; tri++) {
+        ctx.rotate(tri * (Math.PI / 3));
+        ctx.beginPath();
+        for (let p = 0; p < 3; p++) {
+          const a = (Math.PI * 2 / 3) * p;
+          if (p === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -484,7 +529,6 @@ function drawUltEffects() {
   ctx.restore();
 }
 
-// 必殺技発動時の画面中央カットイン演出
 function drawUltCutin() {
   if (!ultCutin || ultCutin.timer <= 0) return;
   const progress = 1 - (ultCutin.timer / ultCutin.maxTimer);
@@ -493,7 +537,6 @@ function drawUltCutin() {
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  // 斜めの集中線帯
   ctx.fillStyle = 'rgba(10, 15, 30, 0.82)';
   ctx.beginPath();
   ctx.moveTo(0, 290); ctx.lineTo(canvas.width, 240);
@@ -504,7 +547,6 @@ function drawUltCutin() {
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  // 集中線エフェクト
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 16; i++) {
@@ -512,14 +554,12 @@ function drawUltCutin() {
     ctx.beginPath(); ctx.moveTo(0, yOff + 40); ctx.lineTo(canvas.width, yOff - 10); ctx.stroke();
   }
 
-  // 武器アイコン拡大イラスト
   const slideX = (1 - Math.min(1, progress * 3)) * 120;
   ctx.font = '68px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(ultCutin.icon, 95 - slideX, 365);
 
-  // 必殺技タイトルテキスト
   ctx.textAlign = 'left';
   ctx.font = '900 13px sans-serif';
   ctx.fillStyle = '#00e5ff';
@@ -624,8 +664,6 @@ function draw() {
   for (const e of enemies) drawEnemy(e);
 
   drawPlayer(player.x, player.y);
-
-  // 専用ULTイラストエフェクト描画
   drawUltEffects();
 
   ctx.save();
@@ -715,8 +753,27 @@ function draw() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(b.emoji, 0, 0);
       ctx.restore();
+    } else if (b.isFrostScythe) {
+      // 【新武器】フロストサイズの回転氷鎌イラスト
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(frameCount * 0.42);
+      ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(0, 0, b.radius, -1.2, 1.2); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, b.radius - 3, -1.0, 1.0); ctx.stroke();
+      ctx.restore();
+    } else if (b.isGrimoireOrb) {
+      // 【新武器】終焉の魔導書の六芒星魔弾イラスト
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(-frameCount * 0.3);
+      ctx.fillStyle = '#d500f9';
+      ctx.beginPath(); ctx.arc(0, 0, b.radius, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, b.radius + 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     } else if (b.isBeam) {
-      // プラズマレールガンの電撃ビームイラスト
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
@@ -726,7 +783,6 @@ function draw() {
       ctx.fillRect(-32, -b.radius * 0.45, 64, b.radius * 0.9);
       ctx.restore();
     } else if (b.isSacredOrb) {
-      // 天叢雲の神器の黄金日輪＆八咫鏡イラスト
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(frameCount * 0.35);
