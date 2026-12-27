@@ -1,291 +1,289 @@
-// スキル・イボルブ・レベルアップ画面・宝箱ルーレット・ポーズ画面専用ファイル
+// スキル選択・進化・宝箱ルーレット・一時停止管理（Ver.7.0 全14武器対応・安全設計）
 
-const SKILL_DEFS = {
-  mainWeapon: { id: 'mainWeapon', cat: 'weapon', title: 'メイン武器強化', maxLv: 5, icon: '⚔️', pairIcon: () => GEAR_MASTER[player.weaponId].evoPair, desc: '装備武器の威力と攻撃数がアップ！',
-    apply: () => { player.damageMult += 0.25; if (skillState.mainWeapon % 2 === 0) player.extraProjectiles += 1; } },
-  droneA: { id: 'droneA', cat: 'weapon', title: 'タイプAドローン', maxLv: 5, icon: '🛸', pairIcon: '🛰️', desc: '白ミサイルを連射（タイプB★5と合体で破壊者に進化）',
-    apply: () => { player.droneALv += 1; } },
-  droneB: { id: 'droneB', cat: 'weapon', title: 'タイプBドローン', maxLv: 5, icon: '🛰️', pairIcon: '🛸', desc: '黒ミサイルを連射（タイプA★5と合体で破壊者に進化）',
-    apply: () => { player.droneBLv += 1; } },
-  boomerang: { id: 'boomerang', cat: 'weapon', title: 'ブーメラン', maxLv: 5, icon: '🪃', pairIcon: '🧲', desc: '敵を貫通して手元に戻る（★5＋磁石で磁力ダーツ進化）',
-    apply: () => { player.boomerangLv += 1; } },
-  brick: { id: 'brick', cat: 'weapon', title: 'レンガ', maxLv: 5, icon: '🧱', pairIcon: '❤️', desc: '頭上に投げて落下ダメージ（★5＋フィットネスでダンベル進化）',
-    apply: () => { player.brickLv += 1; } },
-  soccer: { id: 'soccer', cat: 'weapon', title: 'サッカーボール', maxLv: 5, icon: '⚽', pairIcon: '👟', desc: '敵に当たって跳ね回る（★5＋スポーツ靴で量子ボール進化）',
-    apply: () => { player.soccerLv += 1; spawnSoccerBall(); } },
-  forceField: { id: 'forceField', cat: 'weapon', title: 'フォースフィールド', maxLv: 5, icon: '🟢', pairIcon: '❤️', desc: '周囲の敵に継続ダメージ（★5＋フィットネスで死神の領域進化）',
-    apply: () => { player.forceLv += 1; } },
-  guardian: { id: 'guardian', cat: 'weapon', title: 'ガーディアン', maxLv: 5, icon: '🥏', pairIcon: '🔋', desc: '周囲を回転する円盤（★5＋弾倉でディフェンサー進化）',
-    apply: () => { player.guardianCount += 1; } },
-  lightning: { id: 'lightning', cat: 'weapon', title: '落雷発生器', maxLv: 5, icon: '⚡', pairIcon: '🧲', desc: '敵に雷を落とす（★5＋磁石でサンダーバッテリー進化）',
-    apply: () => { player.lightningLv += 1; } },
-  molotov: { id: 'molotov', cat: 'weapon', title: '火炎瓶', maxLv: 5, icon: '🍾', pairIcon: '🛢️', desc: '地面に炎エリアを生成（★5＋石油債券でインフェルノ進化）',
-    apply: () => { player.molotovLv += 1; } },
-  drill: { id: 'drill', cat: 'weapon', title: 'ドリルショット', maxLv: 5, icon: '🔩', pairIcon: '🚀', desc: '飛び回り敵を貫通（★5＋推進器でホイッスル進化）',
-    apply: () => { player.drillLv += 1; spawnDrill(); } },
+const SKILL_POOL = [
+  // メイン武器強化
+  { id: 'mainWeapon', type: 'active', name: 'メイン武器強化', icon: '⚔️', maxLv: 5, desc: '装備中のメイン武器の攻撃力・発射数UP' },
 
-  // 補助スキル（パッシブ）
-  rapid: { id: 'rapid', cat: 'passive', title: 'エネルギー弾倉', maxLv: 5, icon: '🔋', desc: '攻撃クールダウンが 12% 短縮',
-    apply: () => { player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.88)); } },
-  might: { id: 'might', cat: 'passive', title: '強力弾頭', maxLv: 5, icon: '💥', desc: '全攻撃ダメージが +20% アップ',
-    apply: () => { player.damageMult += 0.2; } },
-  heart: { id: 'heart', cat: 'passive', title: 'フィットネス', maxLv: 5, icon: '❤️', desc: '最大HP+35 ＆ HPを50回復',
-    apply: () => { player.maxHp += 35; player.hp = Math.min(player.maxHp, player.hp + 50 * player.healMult); } },
-  sportShoes: { id: 'sportShoes', cat: 'passive', title: 'スポーツ靴', maxLv: 5, icon: '👟', desc: '移動速度が +12% アップ',
-    apply: () => { player.speed *= 1.12; } },
-  roninArmor: { id: 'roninArmor', cat: 'passive', title: '浪人の鎧', maxLv: 5, icon: '🛡️', desc: '受けるダメージを 10% 軽減',
-    apply: () => { player.armorMult *= 0.9; } },
-  exoBracer: { id: 'exoBracer', cat: 'passive', title: '外骨格アーム', maxLv: 5, icon: '🦾', desc: '攻撃の持続時間が +20% 延長',
-    apply: () => { player.durationMult += 0.2; } },
-  xpScroll: { id: 'xpScroll', cat: 'passive', title: '経験値の書', maxLv: 5, icon: '📘', desc: '獲得経験値が +20% アップ',
-    apply: () => { player.xpMult += 0.2; } },
-  oilBond: { id: 'oilBond', cat: 'passive', title: '石油債券', maxLv: 5, icon: '🛢️', desc: '獲得コインが +30% アップ',
-    apply: () => {} },
-  ammoThruster: { id: 'ammoThruster', cat: 'passive', title: '弾薬推進器', maxLv: 5, icon: '🚀', desc: '弾速・ドリル速度が +15% アップ',
-    apply: () => {} },
-  magnet: { id: 'magnet', cat: 'passive', title: '強力磁石', maxLv: 5, icon: '🧲', desc: 'アイテム・ジェム回収範囲が大幅拡大',
-    apply: () => { player.magnetRange += 70; } }
-};
+  // サブ攻撃スキル（ペアのパッシブとLV5で赤進化！）
+  { id: 'guardian', type: 'active', name: 'ガーディアン', icon: '🌀', maxLv: 5, evoName: 'ディフェンダー', evoIcon: '🔴', evoPair: 'exoBracer', desc: '周囲を回転する刃（強化外骨骼で赤進化）' },
+  { id: 'lightning', type: 'active', name: '雷発生器', icon: '⚡', maxLv: 5, evoName: '狂雷バッテリー', evoIcon: '🌩️', evoPair: 'rapid', desc: 'ランダムな敵に落雷（エネルギーキューブで進化）' },
+  { id: 'molotov', type: 'active', name: '火炎瓶', icon: '🔥', maxLv: 5, evoName: '青い炎の海', evoIcon: '💠', evoPair: 'oilBond', desc: '地面に炎の海を展開（成金オイルで青炎進化）' },
+  { id: 'drill', type: 'active', name: 'ドリルショット', icon: '🔩', maxLv: 5, evoName: 'ホイッスルアロー', evoIcon: '🚀', evoPair: 'ammoThruster', desc: '壁を反射する高速ドリル（弾薬推進器で追尾進化）' },
+  { id: 'droneA', type: 'active', name: 'ドローンA型', icon: '🛸', maxLv: 5, evoName: '破壊者(合体)', evoIcon: '🤖', evoPair: 'droneB', desc: '自動追尾ミサイル（B型と合体で破壊者進化！）' },
+  { id: 'droneB', type: 'active', name: 'ドローンB型', icon: '🛰️', maxLv: 5, evoName: '破壊者(合体)', evoIcon: '🤖', evoPair: 'droneA', desc: '自動追尾ミサイル（A型と合体で破壊者進化！）' },
+  { id: 'boomerang', type: 'active', name: 'ブーメラン', icon: '🪃', maxLv: 5, evoName: '磁力ダーツ', evoIcon: '🔯', evoPair: 'magnet', desc: '戻ってくる刃（強力マグネットで巨大化進化）' },
+  { id: 'brick', type: 'active', name: 'レンガ', icon: '🧱', maxLv: 5, evoName: '1トン鉄アレイ', evoIcon: '🏋️', evoPair: 'heart', desc: '頭上に投げて落下攻撃（フィットネスガイドで進化）' },
+  { id: 'soccer', type: 'active', name: 'サッカーボール', icon: '⚽', maxLv: 5, evoName: '量子ボール', evoIcon: '🟣', evoPair: 'sportShoes', desc: '画面内を高速バウンド（スニーカーで分裂進化）' },
+  { id: 'forceField', type: 'active', name: 'フォースフィールド', icon: '🟢', maxLv: 5, evoName: '圧制の領域', evoIcon: '🟣', evoPair: 'roninArmor', desc: '周囲の敵に持続ダメージ＆鈍足（浪人の鎧で進化）' },
 
-function getAvailableEvolutions() {
-  const evos = [];
-  const wp = GEAR_MASTER[player.weaponId];
-  if (skillState.mainWeapon >= 5 && skillState[wp.evoPair] >= 1 && !evoState.mainWeapon) {
-    evos.push({
-      id: 'evo_main', cat: 'evo', title: `【EVO】${wp.evoName}`, icon: wp.evoIcon,
-      desc: `${wp.name}が赤星覚醒！次元が違う超火力へ進化！`,
-      apply: () => { evoState.mainWeapon = true; player.attackCooldown = Math.max(7, Math.floor(player.attackCooldown * 0.55)); player.damageMult += 0.4; }
-    });
+  // パッシブ（補助）スキル
+  { id: 'rapid', type: 'passive', name: 'エネルギーキューブ', icon: '🧊', maxLv: 5, desc: '全武器の攻撃クールダウン短縮' },
+  { id: 'might', type: 'passive', name: '強力銃弾', icon: '💥', maxLv: 5, desc: '全攻撃のダメージ +15%' },
+  { id: 'heart', type: 'passive', name: 'フィットネスガイド', icon: '❤️', maxLv: 5, desc: '最大HP +25% ＆ 即時回復' },
+  { id: 'xpScroll', type: 'passive', name: '王の巻物', icon: '📜', maxLv: 5, desc: '獲得経験値 +15%' },
+  { id: 'oilBond', type: 'passive', name: '成金オイル', icon: '💰', maxLv: 5, desc: '獲得コイン +30%' },
+  { id: 'ammoThruster', type: 'passive', name: '弾薬推進器', icon: '🚀', maxLv: 5, desc: '弾丸の飛行速度 +15%' },
+  { id: 'magnet', type: 'passive', name: '強力マグネット', icon: '🧲', maxLv: 5, desc: 'アイテム回収範囲 +35%' },
+  { id: 'roninArmor', type: 'passive', name: '浪人の鎧', icon: '🛡️', maxLv: 5, desc: '被ダメージ -10%' },
+  { id: 'exoBracer', type: 'passive', name: '強化外骨骼', icon: '🦾', maxLv: 5, desc: '攻撃の持続時間・効果範囲 +15%' },
+  { id: 'sportShoes', type: 'passive', name: 'スニーカー', icon: '👟', maxLv: 5, desc: '移動速度 +10%' }
+];
+
+function getMainWeaponMeta() {
+  if (typeof GEAR_MASTER !== 'undefined' && player && player.weaponId && GEAR_MASTER[player.weaponId]) {
+    return GEAR_MASTER[player.weaponId];
   }
-  if (skillState.droneA >= 5 && skillState.droneB >= 5 && !evoState.destroyer) {
-    evos.push({
-      id: 'evo_destroyer', cat: 'evo', title: '【合体EVO】破壊者', icon: '🤖',
-      desc: 'AとBが合体！ミサイルの雨を降らせる最強ドローンへ進化！',
-      apply: () => { evoState.destroyer = true; skillState.droneB = 0; player.droneBLv = 0; }
-    });
+  return {
+    id: 'kunai', name: 'クナイ', icon: '🗡️',
+    evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll'
+  };
+}
+
+function getAvailableSkillChoices(count = 3) {
+  const candidates = [];
+  const mainMeta = getMainWeaponMeta();
+
+  SKILL_POOL.forEach(sk => {
+    const curLv = skillState[sk.id] || 0;
+
+    // 1. メイン武器の進化チェック
+    if (sk.id === 'mainWeapon') {
+      if (!evoState.mainWeapon) {
+        const pairLv = skillState[mainMeta.evoPair] || 0;
+        if (curLv >= 5 && pairLv >= 1) {
+          candidates.push({
+            ...sk,
+            name: '【赤進化】' + (mainMeta.evoName || '究極武器'),
+            icon: mainMeta.evoIcon || '🌟',
+            desc: 'メイン武器が究極のイボルブ形態へ覚醒！',
+            isEvo: true
+          });
+        } else if (curLv < 5) {
+          candidates.push({
+            ...sk,
+            name: mainMeta.name + ' (Lv.' + (curLv + 1) + ')',
+            icon: mainMeta.icon || '⚔️',
+            isEvo: false
+          });
+        }
+      }
+      return;
+    }
+
+    // 2. サブ攻撃スキルの進化チェック
+    const evoKey = (sk.id === 'droneA' || sk.id === 'droneB') ? 'destroyer' : sk.id;
+    if (sk.type === 'active' && !evoState[evoKey]) {
+      const pairLv = skillState[sk.evoPair] || 0;
+      const canEvo = (sk.id === 'droneA' || sk.id === 'droneB')
+        ? ((skillState.droneA || 0) >= 5 && (skillState.droneB || 0) >= 5)
+        : (curLv >= 5 && pairLv >= 1);
+
+      if (canEvo) {
+        candidates.push({
+          ...sk,
+          name: '【赤進化】' + sk.evoName,
+          icon: sk.evoIcon,
+          desc: '条件達成！超強力な進化武器へ覚醒！',
+          isEvo: true
+        });
+        return;
+      }
+    }
+
+    // 3. 通常レベルアップ候補
+    if (curLv < sk.maxLv) {
+      candidates.push({
+        ...sk,
+        name: sk.name + ' (Lv.' + (curLv + 1) + ')',
+        isEvo: false
+      });
+    }
+  });
+
+  // 全スキルMAX時は回復＆コインボーナスを提示
+  if (candidates.length === 0) {
+    return [
+      { id: 'bonus_meat', name: '特上ステーキ', icon: '🍖', desc: 'HPを50%回復する', isEvo: false },
+      { id: 'bonus_gold', name: '黄金の財宝', icon: '🪙', desc: 'バトルコイン +200 ＆ 💎 +20 獲得', isEvo: false }
+    ];
   }
-  if (skillState.boomerang >= 5 && skillState.magnet >= 1 && !evoState.boomerang) {
-    evos.push({
-      id: 'evo_boomerang', cat: 'evo', title: '【EVO】磁力ダーツ', icon: '🔯',
-      desc: '周囲を高速回転しながら広がる巨大手裏剣へ進化！',
-      apply: () => { evoState.boomerang = true; }
-    });
+
+  // シャッフルして進化カードを優先しつつ抽出
+  candidates.sort(() => Math.random() - 0.5);
+  candidates.sort((a, b) => (b.isEvo ? 1 : 0) - (a.isEvo ? 1 : 0));
+  return candidates.slice(0, count);
+}
+
+function applySkillChoice(choice) {
+  playSE('levelup');
+  const id = choice.id;
+
+  if (id === 'bonus_meat') {
+    player.hp = Math.min(player.maxHp, player.hp + Math.floor(player.maxHp * 0.5));
+    return;
   }
-  if (skillState.brick >= 5 && skillState.heart >= 1 && !evoState.brick) {
-    evos.push({
-      id: 'evo_brick', cat: 'evo', title: '【EVO】1トンダンベル', icon: '🏋️',
-      desc: '8方向へ巨大な鉄アレイを飛ばしてすべてを粉砕！',
-      apply: () => { evoState.brick = true; }
-    });
+  if (id === 'bonus_gold') {
+    battleCoins += 200;
+    battleGems += 20;
+    return;
   }
-  if (skillState.soccer >= 5 && skillState.sportShoes >= 1 && !evoState.soccer) {
-    evos.push({
-      id: 'evo_soccer', cat: 'evo', title: '【EVO】量子ボール', icon: '🔮',
-      desc: '超高速で跳ね回り、敵を粉砕する量子エネルギー球へ進化！',
-      apply: () => { evoState.soccer = true; soccerBalls.forEach(b => b.isEvo = true); spawnSoccerBall(); }
-    });
+
+  if (choice.isEvo) {
+    if (id === 'mainWeapon') {
+      evoState.mainWeapon = true;
+      player.baseDamage = Math.floor(player.baseDamage * 1.45);
+      player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.8));
+    } else if (id === 'droneA' || id === 'droneB') {
+      evoState.destroyer = true;
+    } else {
+      evoState[id] = true;
+    }
+    return;
   }
-  if (skillState.forceField >= 5 && skillState.heart >= 1 && !evoState.forceField) {
-    evos.push({
-      id: 'evo_force', cat: 'evo', title: '【EVO】死神の領域', icon: '🟣',
-      desc: '広範囲の敵に大ダメージを与え移動を遅くする闇の結界へ進化！',
-      apply: () => { evoState.forceField = true; }
-    });
+
+  skillState[id] = (skillState[id] || 0) + 1;
+  const lv = skillState[id];
+
+  if (id === 'mainWeapon') {
+    player.baseDamage = Math.floor(player.baseDamage * 1.18);
+    if (lv === 3 || lv === 5) player.extraProjectiles++;
+  } else if (id === 'guardian') {
+    player.guardianCount = Math.min(6, lv + 1);
+  } else if (id === 'lightning') {
+    player.lightningLv = lv;
+  } else if (id === 'molotov') {
+    player.molotovLv = lv;
+  } else if (id === 'drill') {
+    player.drillLv = lv;
+    spawnDrill();
+  } else if (id === 'droneA') {
+    player.droneALv = lv;
+  } else if (id === 'droneB') {
+    player.droneBLv = lv;
+  } else if (id === 'boomerang') {
+    player.boomerangLv = lv;
+  } else if (id === 'brick') {
+    player.brickLv = lv;
+  } else if (id === 'soccer') {
+    player.soccerLv = lv;
+    spawnSoccerBall();
+  } else if (id === 'forceField') {
+    player.forceLv = lv;
+  } else if (id === 'rapid') {
+    player.attackCooldown = Math.max(8, Math.floor(player.attackCooldown * 0.88));
+  } else if (id === 'might') {
+    player.damageMult *= 1.15;
+  } else if (id === 'heart') {
+    const bonusHp = Math.floor(player.maxHp * 0.25);
+    player.maxHp += bonusHp;
+    player.hp = Math.min(player.maxHp, player.hp + bonusHp + Math.floor(player.maxHp * 0.15));
+  } else if (id === 'xpScroll') {
+    player.xpMult += 0.15;
+  } else if (id === 'oilBond') {
+    // update()内で skillState.oilBond を直接参照
+  } else if (id === 'ammoThruster') {
+    // update()内で skillState.ammoThruster を直接参照
+  } else if (id === 'magnet') {
+    player.magnetRange = Math.floor(player.magnetRange * 1.35);
+  } else if (id === 'roninArmor') {
+    player.armorMult *= 0.9;
+  } else if (id === 'exoBracer') {
+    player.durationMult += 0.15;
+  } else if (id === 'sportShoes') {
+    player.speed *= 1.1;
   }
-  if (skillState.guardian >= 5 && skillState.rapid >= 1 && !evoState.guardian) {
-    evos.push({
-      id: 'evo_guardian', cat: 'evo', title: '【EVO】ディフェンサー', icon: '🔥',
-      desc: '赤く燃える超高速回転バリアが常時展開し敵を焼き払う！',
-      apply: () => { evoState.guardian = true; player.guardianCount = 6; }
-    });
-  }
-  if (skillState.lightning >= 5 && skillState.magnet >= 1 && !evoState.lightning) {
-    evos.push({
-      id: 'evo_lightning', cat: 'evo', title: '【EVO】サンダーバッテリー', icon: '🌩️',
-      desc: '超威力の雷が連続で降り注ぎ敵を粉砕！',
-      apply: () => { evoState.lightning = true; }
-    });
-  }
-  if (skillState.molotov >= 5 && skillState.oilBond >= 1 && !evoState.molotov) {
-    evos.push({
-      id: 'evo_molotov', cat: 'evo', title: '【EVO】インフェルノボム', icon: '🔵',
-      desc: '青い超高温の業火が広範囲に広がり続ける！',
-      apply: () => { evoState.molotov = true; }
-    });
-  }
-  if (skillState.drill >= 5 && skillState.ammoThruster >= 1 && !evoState.drill) {
-    evos.push({
-      id: 'evo_drill', cat: 'evo', title: '【EVO】ホイッスルショット', icon: '☄️',
-      desc: '巨大な赤い追尾ドリルが敵を次々と貫き続ける！',
-      apply: () => { evoState.drill = true; drills.forEach(d => d.isEvo = true); }
-    });
-  }
-  return evos;
 }
 
 function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
   isPaused = true;
-  playSE('levelup');
-  document.getElementById('modal-banner-text').innerText = titleText;
-  const modal = document.getElementById('levelup-modal');
-  const container = document.getElementById('skill-choices');
-  container.innerHTML = '';
-
-  let choices = getAvailableEvolutions();
-  const ownedWeapons = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'weapon' && skillState[k] > 0).length;
-  const ownedPassives = Object.keys(SKILL_DEFS).filter(k => SKILL_DEFS[k].cat === 'passive' && skillState[k] > 0).length;
-
-  const available = Object.values(SKILL_DEFS).filter(s => {
-    if (s.id === 'droneB' && evoState.destroyer) return false;
-    if (skillState[s.id] >= s.maxLv) return false;
-    if (skillState[s.id] === 0 && s.cat === 'weapon' && ownedWeapons >= 6) return false;
-    if (skillState[s.id] === 0 && s.cat === 'passive' && ownedPassives >= 6) return false;
-    return true;
-  });
-
-  const weighted = [...available].sort((a, b) => {
-    const scoreA = (skillState[a.id] > 0 ? 0.55 : 0) + Math.random();
-    const scoreB = (skillState[b.id] > 0 ? 0.55 : 0) + Math.random();
-    return scoreB - scoreA;
-  });
-
-  while (choices.length < 3 && weighted.length > 0) choices.push(weighted.shift());
-
-  if (choices.length === 0) {
-    choices.push({ id: 'heal', cat: 'passive', title: 'お肉大盛り', icon: '🍖', desc: 'HPを全回復する', apply: () => player.hp = player.maxHp });
+  const modal = document.getElementById('skill-modal');
+  const titleEl = document.getElementById('modal-title');
+  const cardsEl = document.getElementById('skill-cards');
+  if (!modal || !cardsEl) {
+    isPaused = false;
+    return;
   }
 
-  choices.forEach(sk => {
-    const isEvo = sk.cat === 'evo';
-    const isWeapon = sk.cat === 'weapon';
-    const nextLv = isEvo ? 6 : (skillState[sk.id] || 0) + 1;
-    const stars = isEvo ? '★EVO覚醒★' : ('★'.repeat(nextLv) + '☆'.repeat(sk.maxLv - nextLv));
+  if (titleEl) titleEl.innerText = titleText;
+  cardsEl.innerHTML = '';
 
-    let pairHtml = '';
-    if (isWeapon) {
-      const pKey = typeof sk.pairIcon === 'function' ? sk.pairIcon() : null;
-      const pIcon = pKey ? SKILL_DEFS[pKey].icon : sk.pairIcon;
-      pairHtml = `<div class="evo-pair-badge">${pIcon}</div>`;
-    }
-
-    const card = document.createElement('button');
-    card.className = `skill-card ${isEvo ? 'evo' : (isWeapon ? 'weapon' : '')}`;
-    card.innerHTML = `
-      <div class="skill-icon-box">${sk.icon}${pairHtml}</div>
-      <div class="skill-info">
-        <div class="skill-header">
-          <span class="skill-title">${sk.title}</span>
-          <span class="skill-stars ${isEvo ? 'red-star' : ''}">${stars}</span>
-        </div>
-        <span class="skill-tag">${isEvo ? '赤星イボルブ' : (isWeapon ? '武器スキル' : '補助スキル')}</span>
-        <div class="skill-desc">${sk.desc}</div>
-      </div>
-    `;
+  const choices = getAvailableSkillChoices(3);
+  choices.forEach(ch => {
+    const card = document.createElement('div');
+    card.className = 'skill-card' + (ch.isEvo ? ' evo-card' : '');
+    card.innerHTML =
+      '<div class="skill-icon">' + ch.icon + '</div>' +
+      '<div class="skill-info">' +
+      '<h3>' + ch.name + '</h3>' +
+      '<p>' + ch.desc + '</p>' +
+      '</div>';
     card.onclick = () => {
-      if (!isEvo && skillState[sk.id] !== undefined) skillState[sk.id]++;
-      sk.apply();
+      applySkillChoice(ch);
       modal.style.display = 'none';
       isPaused = false;
     };
-    container.appendChild(card);
+    cardsEl.appendChild(card);
   });
+
   modal.style.display = 'flex';
 }
 
-let rouletteResultSkill = null;
+// ボス宝箱ルーレット演出
 function startChestRoulette() {
   isPaused = true;
-  const modal = document.getElementById('roulette-modal');
-  const iconEl = document.getElementById('roulette-icon');
-  const nameEl = document.getElementById('roulette-name');
-  const descEl = document.getElementById('roulette-desc');
-  const okBtn = document.getElementById('roulette-ok-btn');
+  const modal = document.getElementById('chest-modal');
+  const disp = document.getElementById('roulette-display');
+  const desc = document.getElementById('roulette-desc');
+  if (!modal || !disp || !desc) {
+    isPaused = false;
+    return;
+  }
 
-  okBtn.style.display = 'none';
-  descEl.innerText = 'スキル抽選中...';
   modal.style.display = 'flex';
+  const choices = getAvailableSkillChoices(1);
+  const reward = choices[0];
 
-  let candidates = getAvailableEvolutions();
-  if (candidates.length === 0) {
-    candidates = Object.values(SKILL_DEFS).filter(s => !(s.id === 'droneB' && evoState.destroyer) && skillState[s.id] > 0 && skillState[s.id] < s.maxLv);
-  }
-  if (candidates.length === 0) {
-    candidates = [{ id: 'gold', cat: 'passive', title: '金塊ボーナス', icon: '💰', desc: 'コイン +200 ＆ HP全回復！', apply: () => { battleCoins += 200; player.hp = player.maxHp; } }];
-  }
-
-  rouletteResultSkill = candidates[Math.floor(Math.random() * candidates.length)];
-  const spinIcons = ['⚔️', '🤖', '🪃', '🧱', '⚽', '🟢', '🥏', '⚡'];
+  const icons = ['⚔️', '🌀', '⚡', '🔥', '🚀', '🤖', '💎', '🌟'];
   let ticks = 0;
-
-  const timer = setInterval(() => {
-    playSE('hit');
-    iconEl.innerText = spinIcons[ticks % spinIcons.length];
-    nameEl.innerText = 'ルーレット回転中...';
+  const spin = setInterval(() => {
     ticks++;
-    if (ticks > 18) {
-      clearInterval(timer);
-      playSE('levelup');
-      iconEl.innerText = rouletteResultSkill.icon;
-      nameEl.innerText = rouletteResultSkill.title;
-      descEl.innerText = rouletteResultSkill.desc;
-      if (rouletteResultSkill.cat !== 'evo' && skillState[rouletteResultSkill.id] !== undefined) {
-        skillState[rouletteResultSkill.id]++;
-      }
-      rouletteResultSkill.apply();
-      okBtn.style.display = 'block';
+    playSE('hit');
+    disp.innerText = icons[ticks % icons.length];
+    if (ticks >= 14) {
+      clearInterval(spin);
+      disp.innerText = reward.icon;
+      desc.innerHTML = '<b style="color:#ffd54f;">' + reward.name + '</b><br>' + reward.desc;
+      applySkillChoice(reward);
+      setTimeout(() => {
+        modal.style.display = 'none';
+        isPaused = false;
+      }, 1100);
     }
   }, 75);
 }
 
-function closeRoulette() {
-  document.getElementById('roulette-modal').style.display = 'none';
-  isPaused = false;
-}
+// 一時停止モーダル
+function togglePause() {
+  if (gameState !== 'playing' || isGameOver) return;
+  isPaused = !isPaused;
+  const modal = document.getElementById('pause-modal');
+  const listEl = document.getElementById('current-skills-list');
+  if (!modal) return;
 
-function openPauseModal() {
-  isPaused = true;
-  const wGrid = document.getElementById('pause-weapons');
-  const pGrid = document.getElementById('pause-passives');
-  wGrid.innerHTML = ''; pGrid.innerHTML = '';
-
-  const wp = GEAR_MASTER[player.weaponId];
-  const weaponKeys = ['mainWeapon', 'droneA', 'droneB', 'boomerang', 'brick', 'soccer', 'forceField', 'guardian', 'lightning', 'molotov', 'drill'];
-  let wCount = 0;
-  weaponKeys.forEach(k => {
-    if (skillState[k] > 0) {
-      wCount++;
-      const isEvo = (k === 'droneA' && evoState.destroyer) || evoState[k];
-      let icon = SKILL_DEFS[k].icon;
-      if (k === 'mainWeapon') icon = isEvo ? wp.evoIcon : wp.icon;
-      if (k === 'droneA' && evoState.destroyer) icon = '🤖';
-      const stars = isEvo ? '★EVO' : '★'.repeat(skillState[k]);
-      wGrid.innerHTML += `<div class="mini-slot ${isEvo ? 'evo-done' : ''}">${icon}<span class="mini-stars">${stars}</span></div>`;
+  if (isPaused) {
+    if (listEl) {
+      const activeList = [];
+      SKILL_POOL.forEach(sk => {
+        const lv = skillState[sk.id] || 0;
+        if (lv > 0) {
+          activeList.push(sk.icon + ' ' + sk.name + ' Lv.' + lv);
+        }
+      });
+      listEl.innerHTML = '<div style="font-size:12px; color:#cfd8dc; margin:8px 0; line-height:1.6;">' +
+        (activeList.length > 0 ? activeList.join(' / ') : 'スキル未取得') + '</div>';
     }
-  });
-  for (let i = wCount; i < 6; i++) wGrid.innerHTML += `<div class="mini-slot" style="opacity:0.3;">・<span class="mini-stars">-</span></div>`;
-
-  const passiveKeys = ['rapid', 'might', 'heart', 'sportShoes', 'roninArmor', 'exoBracer', 'xpScroll', 'oilBond', 'ammoThruster', 'magnet'];
-  let pCount = 0;
-  passiveKeys.forEach(k => {
-    if (skillState[k] > 0) {
-      pCount++;
-      pGrid.innerHTML += `<div class="mini-slot">${SKILL_DEFS[k].icon}<span class="mini-stars">${'★'.repeat(skillState[k])}</span></div>`;
-    }
-  });
-  for (let i = pCount; i < 6; i++) pGrid.innerHTML += `<div class="mini-slot" style="opacity:0.3;">・<span class="mini-stars">-</span></div>`;
-
-  document.getElementById('evo-guide-list').innerHTML = `
-    <b>【イボルブ進化レシピ（武器★5＋対応ペア★1以上）】</b><br>
-    ・${wp.icon}${wp.name} ＋ ${SKILL_DEFS[wp.evoPair].icon}${SKILL_DEFS[wp.evoPair].title} → <b>${wp.evoIcon}${wp.evoName}</b><br>
-    ・🛸ドローンA(★5) ＋ 🛰️ドローンB(★5) → <b>🤖破壊者（合体）</b><br>
-    ・🪃ブーメラン ＋ 🧲磁石 → <b>🔯磁力ダーツ</b> ／ 🧱レンガ ＋ ❤️HP → <b>🏋️ダンベル</b><br>
-    ・⚽サッカー ＋ 👟靴 → <b>🔮量子ボール</b> ／ 🟢結界 ＋ ❤️HP → <b>🟣死神の領域</b><br>
-    ・🥏円盤 ＋ 🔋弾倉 → <b>🔥ディフェンサー</b> ／ ⚡落雷 ＋ 🧲磁石 → <b>🌩️サンダー</b>
-  `;
-  document.getElementById('pause-modal').style.display = 'flex';
-}
-
-function closePauseModal() {
-  document.getElementById('pause-modal').style.display = 'none';
-  isPaused = false;
+    modal.style.display = 'flex';
+  } else {
+    modal.style.display = 'none';
+  }
 }
