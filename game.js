@@ -1,4 +1,4 @@
-// メインゲームループ・Ver.5.0（新武器2種追加：全14武器＋💎ダイヤドロップ大幅増量＋敵HP特化バランス）
+// メインゲームループ・Ver.6.0（💎ダイヤ大増量・エフェクト超強化・全100ステージ対応）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -85,16 +85,16 @@ const WEAPON_ULTS = {
   grimoire: { name: '黙示録・アポカリプス', icon: '📕', color: '#ea80fc' }
 };
 
-function spawnParticles(x, y, color, count = 8, speed = 5) {
+function spawnParticles(x, y, color, count = 10, speed = 5.5) {
   for (let i = 0; i < count; i++) {
-    if (particles.length > 260) break;
+    if (particles.length > 300) break;
     const a = Math.random() * Math.PI * 2;
-    const spd = (0.4 + Math.random() * 0.8) * speed;
-    const life = 14 + Math.floor(Math.random() * 14);
+    const spd = (0.4 + Math.random() * 0.85) * speed;
+    const life = 16 + Math.floor(Math.random() * 14);
     particles.push({
       x, y,
       vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-      size: 2.5 + Math.random() * 3.5,
+      size: 2.5 + Math.random() * 4,
       color, life, maxLife: life
     });
   }
@@ -212,7 +212,7 @@ function updateUltUI() {
     labelEl.innerText = '必殺発動！';
   } else {
     btn.classList.remove('ready');
-    labelEl.innerText = `ULT ${pct}%`;
+    labelEl.innerText = 'ULT ' + pct + '%';
   }
 }
 
@@ -229,7 +229,7 @@ function activateWeaponUlt() {
   const ultInfo = WEAPON_ULTS[wId] || { name: '必殺技', icon: '🔥', color: '#ffd54f' };
 
   ultCutin = { name: ultInfo.name, icon: ultInfo.icon, color: ultInfo.color, timer: 55, maxTimer: 55 };
-  spawnParticles(player.x, player.y, ultInfo.color, 45, 10);
+  spawnParticles(player.x, player.y, ultInfo.color, 50, 11);
 
   if (wId === 'kunai') {
     addUltEffect('kunai_vortex', player.x, player.y, 48);
@@ -326,7 +326,6 @@ function activateWeaponUlt() {
       }, s * 95);
     }
   } else if (wId === 'frostscythe') {
-    // 【新武器】フロストサイズ：絶対零度・コキュートス（全敵凍結＆大ダメージ）
     playSE('boom');
     addUltEffect('frost_cocytus', player.x, player.y, 48);
     slashes.push({ x: player.x, y: player.y, angle: 0, radius: 480, isFullCircle: true, color: 'rgba(0, 229, 255, 0.45)', dmg: player.baseDamage * 7.0, knockback: 35, life: 18, maxLife: 18 });
@@ -364,7 +363,6 @@ function activateWeaponUlt() {
       });
     }
   } else if (wId === 'grimoire') {
-    // 【新武器】終焉の魔導書：黙示録・アポカリプス
     playSE('boom');
     addUltEffect('grimoire_apocalypse', player.x, player.y, 55);
     for (let s = 0; s < 9; s++) {
@@ -528,10 +526,11 @@ function spawnBoss(isFinal) {
 
   document.getElementById('boss-hud').style.display = 'block';
   document.getElementById('boss-name-text').innerText = isFinal
-    ? `☠️ STAGE ${selectedStage} BOSS：${sInfo.theme.finalBossName}`
-    : `⚠️ 中ボス：${sInfo.theme.bossName}`;
+    ? '☠️ STAGE ' + selectedStage + ' BOSS：' + sInfo.theme.finalBossName
+    : '⚠️ 中ボス：' + sInfo.theme.bossName;
   playSE('boom');
 }
+
 function spawnCrate() {
   const rx = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
   const ry = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
@@ -569,7 +568,7 @@ function damageEnemy(e, rawDmg, applyFrost = false) {
   e.hitFlash = 4;
   if (applyFrost) e.slowTimer = Math.max(e.slowTimer, 110);
 
-  spawnParticles(e.x, e.y, applyFrost ? '#84ffff' : (isCrit ? '#ffd54f' : '#80d8ff'), isCrit ? 7 : 3, isCrit ? 6 : 3.5);
+  spawnParticles(e.x, e.y, applyFrost ? '#84ffff' : (isCrit ? '#ffd54f' : '#80d8ff'), isCrit ? 8 : 4, isCrit ? 6.5 : 4);
   if (isCrit && cameraShake < 4) cameraShake = 3;
 
   addFloatingText(
@@ -589,16 +588,15 @@ function hitCratesAt(x, y, r, dmg) {
       c.hitFlash = 4;
       if (c.hp <= 0) {
         playSE('hit');
-        spawnParticles(c.x, c.y, '#d7ccc8', 12, 5);
-        const dropTypes = ['meat', 'bomb', 'magnet', 'coin', 'diamond', 'diamond'];
+        spawnParticles(c.x, c.y, '#d7ccc8', 14, 5.5);
+        const dropTypes = ['meat', 'bomb', 'magnet', 'diamond', 'diamond', 'diamond'];
         const t = dropTypes[Math.floor(Math.random() * dropTypes.length)];
-        items.push({ x: c.x, y: c.y, type: t, radius: 16 });
+        items.push({ x: c.x, y: c.y, type: t, radius: 16, amount: 12 + selectedStage * 2 });
         crates.splice(i, 1);
       }
     }
   }
 }
-
 function update() {
   if (gameState !== 'playing' || isPaused || isGameOver) return;
   frameCount++;
@@ -749,7 +747,7 @@ function update() {
   const baseRate = gameMode === 'hyper' ? 14 : Math.max(10, 23 - Math.floor(selectedStage * 0.28));
   const spawnRate = finalBossSpawned ? 36 : Math.max(5, baseRate - Math.floor(elapsedSec / 6));
   if (frameCount % spawnRate === 0 && enemies.length < 150) spawnEnemy();
-  if (frameCount % 300 === 0 && crates.length < 8) spawnCrate();
+  if (frameCount % 280 === 0 && crates.length < 8) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
 
@@ -1458,20 +1456,20 @@ function update() {
         screenFlash = 14;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
-        items.push({ x: e.x + 20, y: e.y, type: 'diamond', radius: 16, amount: 30 });
-        addFloatingText(e.x, e.y - 20, 'TREASURE & 💎!', '#ffd54f', true);
+        items.push({ x: e.x + 20, y: e.y, type: 'diamond', radius: 16, amount: 60 });
+        addFloatingText(e.x, e.y - 20, 'TREASURE & 💎60!', '#ffd54f', true);
       } else if (e.isElite) {
         playSE('levelup');
         gems.push({ x: e.x, y: e.y, value: 25, isBig: true });
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
-        items.push({ x: e.x - 14, y: e.y, type: 'diamond', radius: 15, amount: 15 });
-        addFloatingText(e.x, e.y - 20, 'ELITE 💎 DROP!', '#00e5ff', true);
+        items.push({ x: e.x - 14, y: e.y, type: 'diamond', radius: 15, amount: 25 });
+        addFloatingText(e.x, e.y - 20, 'ELITE 💎25 DROP!', '#00e5ff', true);
       } else {
         const isStrong = ['shield', 'laserBot', 'necro', 'titan', 'assassin', 'warlock'].includes(e.kind);
         gems.push({ x: e.x, y: e.y, value: isStrong ? 14 : 4, isBig: isStrong });
         if (Math.random() < 0.16) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
-        if (Math.random() < (isStrong ? 0.14 : 0.04)) {
-          items.push({ x: e.x - 8, y: e.y, type: 'diamond', radius: 14, amount: isStrong ? 8 : 4 });
+        if (Math.random() < (isStrong ? 0.22 : 0.08)) {
+          items.push({ x: e.x - 8, y: e.y, type: 'diamond', radius: 14, amount: isStrong ? 14 : 6 });
         }
       }
     }
@@ -1493,7 +1491,7 @@ function update() {
         return;
       } else if (it.type === 'diamond') {
         playSE('gem');
-        const gemGain = it.amount || (5 + Math.floor(selectedStage * 0.5));
+        const gemGain = it.amount || (8 + Math.floor(selectedStage * 1.0));
         battleGems += gemGain;
         addFloatingText(player.x, player.y - 26, '+' + gemGain + '💎', '#00e5ff', true);
       } else if (it.type === 'coin') {
@@ -1579,9 +1577,9 @@ function triggerStageClear() {
   isGameOver = true;
   playSE('levelup');
   const clearedStage = selectedStage;
-  const baseGem = gameMode === 'bossRush' ? 600 : (gameMode === 'hyper' ? 500 : (250 + clearedStage * 120));
+  const baseGem = gameMode === 'bossRush' ? 1000 : (gameMode === 'hyper' ? 800 : (500 + clearedStage * 200));
   const gemReward = baseGem + battleGems;
-  const coinReward = 250 + clearedStage * 180 + battleCoins;
+  const coinReward = 300 + clearedStage * 200 + battleCoins;
   saveData.gems += gemReward;
   saveData.coins += coinReward;
   if (gameMode === 'normal' && clearedStage === saveData.maxStage && saveData.maxStage < MAX_STAGE_LIMIT) {
@@ -1600,7 +1598,7 @@ function triggerStageClear() {
 function triggerGameOver() {
   isGameOver = true;
   playSE('boom');
-  const gemBonus = Math.floor(killCount * 1.2) + battleGems;
+  const gemBonus = Math.floor(killCount * 2.0) + battleGems;
   saveData.gems += gemBonus;
   saveData.coins += battleCoins;
   saveGame();
