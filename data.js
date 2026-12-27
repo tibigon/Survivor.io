@@ -91,7 +91,7 @@ function startBGM() {
   }, 220);
 }
 
-// 1.5 全100ステージ・チャプターデータ（Ver.6.0）
+// 1.5 全100ステージ・チャプター＆ランダムギミックデータ（Ver.7.0）
 const MAX_STAGE_LIMIT = 100;
 
 const CHAPTER_THEMES = [
@@ -106,7 +106,7 @@ const CHAPTER_THEMES = [
   { name: 'Ch.9 混沌の次元裂け目', floorColor: '#2b1326', bgColor: '#160813', bossName: '次元捕食者ヴォイドビースト', finalBossName: '混沌の覇王カオス' },
   { name: 'Ch.10 虚無の玉座', floorColor: '#241418', bgColor: '#12070a', bossName: '終焉の裁定者セラフィム', finalBossName: '破壊の邪神ラグナロク' },
   { name: 'Ch.11 深淵の溶岩神殿', floorColor: '#331510', bgColor: '#1c0805', bossName: '獄炎竜バハムート', finalBossName: '魔界大帝サタン' },
-  { name: 'Ch.12 銀河の星屑回廊', floorColor: '#131d36', bgColor: '#070b1a', bossName: '星喰いワーム', finalBossName: '銀河守護神ア스트ラル' },
+  { name: 'Ch.12 銀河の星屑回廊', floorColor: '#131d36', bgColor: '#070b1a', bossName: '星喰いワーム', finalBossName: '銀河守護神アストラル' },
   { name: 'Ch.13 機械仕掛けの迷宮', floorColor: '#222629', bgColor: '#0f1113', bossName: '超重装タイタンMk-X', finalBossName: '機神デウス・エクス' },
   { name: 'Ch.14 紅蓮の血塗られた城', floorColor: '#2e1018', bgColor: '#17060b', bossName: '吸血鬼公爵カーミラ', finalBossName: '真祖ドラキュラ伯爵' },
   { name: 'Ch.15 忘却の海底神殿', floorColor: '#102830', bgColor: '#061318', bossName: '深海魔獣クラーケン', finalBossName: '海神ポセイドン' },
@@ -117,13 +117,23 @@ const CHAPTER_THEMES = [
   { name: 'Ch.20 創世の終着点・エデン', floorColor: '#261e2e', bgColor: '#120c17', bossName: '聖域の守護天使メタトロン', finalBossName: '創世神アルセウス・オメガ' }
 ];
 
-function getStageInfo(stageNum) {
+const STAGE_MODIFIERS = [
+  { id: 'diamond_rush', name: '💎 ダイヤラッシュ（ダイヤ出現＆獲得2倍！）', color: '#00e5ff' },
+  { id: 'meteor_storm', name: '☄️ メテオストーム（戦場に隕石が降り注ぐ！）', color: '#ff9100' },
+  { id: 'hyper_speed', name: '⚡ 超加速フィールド（移動＆攻撃速度UP！）', color: '#ffea00' },
+  { id: 'magnet_field', name: '🧲 超磁力エリア（アイテム吸引範囲2.5倍！）', color: '#40c4ff' },
+  { id: 'frost_world', name: '❄️ 極寒の氷原（全敵の移動速度ダウン！）', color: '#84ffff' },
+  { id: 'treasure_land', name: '🎁 宝物庫（木箱大量出現＆ドロップ豪華！）', color: '#ffd54f' },
+  { id: 'elite_invasion', name: '👑 エリート強襲（強敵多発＆経験値2倍！）', color: '#ff1744' },
+  { id: 'berserk_arena', name: '🔥 闘技場の狂乱（クリティカル率大幅UP！）', color: '#ff5252' }
+];
+
+function getStageInfo(stageNum, randomThemeOverride = null) {
   const s = Math.max(1, Math.min(MAX_STAGE_LIMIT, Number(stageNum) || 1));
   const chapterIdx = Math.min(CHAPTER_THEMES.length - 1, Math.floor((s - 1) / 5));
-  const theme = CHAPTER_THEMES[chapterIdx];
+  const theme = randomThemeOverride || CHAPTER_THEMES[chapterIdx];
   const subStage = ((s - 1) % 5) + 1;
 
-  // 攻撃力・スピードは控えめで、HPだけしっかり多いバランス
   const hpMult = 1.65 * Math.pow(1.22, s - 1) * (1 + (s - 1) * 0.55);
   const atkMult = 0.85 * Math.pow(1.07, s - 1) * (1 + (s - 1) * 0.08);
   const spdBonus = Math.min(0.45, (s - 1) * 0.008);
@@ -361,7 +371,6 @@ function mergeGear(masterId, grade) {
   saveGame();
 }
 
-// パトロール放置報酬：ダイヤ獲得量さらに増量
 function getPatrolReward() {
   const last = saveData.lastPatrolTime || Date.now();
   const elapsedMs = Math.max(0, Date.now() - last);
@@ -395,7 +404,6 @@ function upgradeTalent(type) {
   saveGame();
 }
 
-// ド派手演出付きガチャ
 function pullCrate(times) {
   const cost = times === 10 ? 900 : 100;
   const logEl = document.getElementById('gacha-log');
@@ -466,7 +474,6 @@ function pullCrate(times) {
   if (logEl) logEl.innerHTML = logHtml;
   saveGame();
 
-  // ガチャ演出モーダルを起動
   const modal = document.getElementById('gacha-modal');
   const animStage = document.getElementById('gacha-anim-stage');
   const cardsGrid = document.getElementById('gacha-cards-grid');
