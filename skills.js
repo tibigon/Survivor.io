@@ -1,4 +1,4 @@
-// スキル選択・進化・宝箱ルーレット・一時停止管理（Ver.7.0 全14武器対応・安全設計）
+// スキル選択・進化・宝箱ルーレット・一時停止管理（Ver.7.0 全14武器対応・フリーズ完全防止）
 
 const SKILL_POOL = [
   // メイン武器強化
@@ -46,7 +46,6 @@ function getAvailableSkillChoices(count = 3) {
   SKILL_POOL.forEach(sk => {
     const curLv = skillState[sk.id] || 0;
 
-    // 1. メイン武器の進化チェック
     if (sk.id === 'mainWeapon') {
       if (!evoState.mainWeapon) {
         const pairLv = skillState[mainMeta.evoPair] || 0;
@@ -70,7 +69,6 @@ function getAvailableSkillChoices(count = 3) {
       return;
     }
 
-    // 2. サブ攻撃スキルの進化チェック
     const evoKey = (sk.id === 'droneA' || sk.id === 'droneB') ? 'destroyer' : sk.id;
     if (sk.type === 'active' && !evoState[evoKey]) {
       const pairLv = skillState[sk.evoPair] || 0;
@@ -90,7 +88,6 @@ function getAvailableSkillChoices(count = 3) {
       }
     }
 
-    // 3. 通常レベルアップ候補
     if (curLv < sk.maxLv) {
       candidates.push({
         ...sk,
@@ -100,7 +97,6 @@ function getAvailableSkillChoices(count = 3) {
     }
   });
 
-  // 全スキルMAX時は回復＆コインボーナスを提示
   if (candidates.length === 0) {
     return [
       { id: 'bonus_meat', name: '特上ステーキ', icon: '🍖', desc: 'HPを50%回復する', isEvo: false },
@@ -108,7 +104,6 @@ function getAvailableSkillChoices(count = 3) {
     ];
   }
 
-  // シャッフルして進化カードを優先しつつ抽出
   candidates.sort(() => Math.random() - 0.5);
   candidates.sort((a, b) => (b.isEvo ? 1 : 0) - (a.isEvo ? 1 : 0));
   return candidates.slice(0, count);
@@ -179,10 +174,6 @@ function applySkillChoice(choice) {
     player.hp = Math.min(player.maxHp, player.hp + bonusHp + Math.floor(player.maxHp * 0.15));
   } else if (id === 'xpScroll') {
     player.xpMult += 0.15;
-  } else if (id === 'oilBond') {
-    // update()内で skillState.oilBond を直接参照
-  } else if (id === 'ammoThruster') {
-    // update()内で skillState.ammoThruster を直接参照
   } else if (id === 'magnet') {
     player.magnetRange = Math.floor(player.magnetRange * 1.35);
   } else if (id === 'roninArmor') {
@@ -195,80 +186,99 @@ function applySkillChoice(choice) {
 }
 
 function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
-  isPaused = true;
-  const modal = document.getElementById('skill-modal');
-  const titleEl = document.getElementById('modal-title');
-  const cardsEl = document.getElementById('skill-cards');
-  if (!modal || !cardsEl) {
-    isPaused = false;
-    return;
-  }
+  try {
+    const modal = document.getElementById('skill-modal');
+    const titleEl = document.getElementById('modal-title');
+    const cardsEl = document.getElementById('skill-cards');
 
-  if (titleEl) titleEl.innerText = titleText;
-  cardsEl.innerHTML = '';
-
-  const choices = getAvailableSkillChoices(3);
-  choices.forEach(ch => {
-    const card = document.createElement('div');
-    card.className = 'skill-card' + (ch.isEvo ? ' evo-card' : '');
-    card.innerHTML =
-      '<div class="skill-icon">' + ch.icon + '</div>' +
-      '<div class="skill-info">' +
-      '<h3>' + ch.name + '</h3>' +
-      '<p>' + ch.desc + '</p>' +
-      '</div>';
-    card.onclick = () => {
-      applySkillChoice(ch);
-      modal.style.display = 'none';
+    if (!modal || !cardsEl) {
       isPaused = false;
-    };
-    cardsEl.appendChild(card);
-  });
+      return;
+    }
 
-  modal.style.display = 'flex';
-}
+    const choices = getAvailableSkillChoices(3);
+    if (!choices || choices.length === 0) {
+      isPaused = false;
+      return;
+    }
 
-// ボス宝箱ルーレット演出
-function startChestRoulette() {
-  isPaused = true;
-  const modal = document.getElementById('chest-modal');
-  const disp = document.getElementById('roulette-display');
-  const desc = document.getElementById('roulette-desc');
-  if (!modal || !disp || !desc) {
-    isPaused = false;
-    return;
-  }
+    isPaused = true;
+    if (titleEl) titleEl.innerText = titleText;
+    cardsEl.innerHTML = '';
 
-  modal.style.display = 'flex';
-  const choices = getAvailableSkillChoices(1);
-  const reward = choices[0];
-
-  const icons = ['⚔️', '🌀', '⚡', '🔥', '🚀', '🤖', '💎', '🌟'];
-  let ticks = 0;
-  const spin = setInterval(() => {
-    ticks++;
-    playSE('hit');
-    disp.innerText = icons[ticks % icons.length];
-    if (ticks >= 14) {
-      clearInterval(spin);
-      disp.innerText = reward.icon;
-      desc.innerHTML = '<b style="color:#ffd54f;">' + reward.name + '</b><br>' + reward.desc;
-      applySkillChoice(reward);
-      setTimeout(() => {
+    choices.forEach(ch => {
+      const card = document.createElement('div');
+      card.className = 'skill-card' + (ch.isEvo ? ' evo-card' : '');
+      card.innerHTML =
+        '<div class="skill-icon">' + ch.icon + '</div>' +
+        '<div class="skill-info">' +
+        '<h3>' + ch.name + '</h3>' +
+        '<p>' + ch.desc + '</p>' +
+        '</div>';
+      card.onclick = () => {
+        applySkillChoice(ch);
         modal.style.display = 'none';
         isPaused = false;
-      }, 1100);
-    }
-  }, 75);
+      };
+      cardsEl.appendChild(card);
+    });
+
+    modal.style.zIndex = '9999';
+    modal.style.display = 'flex';
+  } catch (err) {
+    console.error('レベルアップ処理エラー:', err);
+    isPaused = false;
+  }
 }
 
-// 一時停止モーダル
+function startChestRoulette() {
+  try {
+    const modal = document.getElementById('chest-modal');
+    const disp = document.getElementById('roulette-display');
+    const desc = document.getElementById('roulette-desc');
+    if (!modal || !disp || !desc) {
+      isPaused = false;
+      return;
+    }
+
+    isPaused = true;
+    modal.style.zIndex = '9999';
+    modal.style.display = 'flex';
+    const choices = getAvailableSkillChoices(1);
+    const reward = choices[0];
+
+    const icons = ['⚔️', '🌀', '⚡', '🔥', '🚀', '🤖', '💎', '🌟'];
+    let ticks = 0;
+    const spin = setInterval(() => {
+      ticks++;
+      playSE('hit');
+      disp.innerText = icons[ticks % icons.length];
+      if (ticks >= 14) {
+        clearInterval(spin);
+        disp.innerText = reward.icon;
+        desc.innerHTML = '<b style="color:#ffd54f;">' + reward.name + '</b><br>' + reward.desc;
+        applySkillChoice(reward);
+        setTimeout(() => {
+          modal.style.display = 'none';
+          isPaused = false;
+        }, 1100);
+      }
+    }, 75);
+  } catch (err) {
+    console.error('宝箱ルーレットエラー:', err);
+    isPaused = false;
+  }
+}
+
 function togglePause() {
   if (gameState !== 'playing' || isGameOver) return;
   isPaused = !isPaused;
   const modal = document.getElementById('pause-modal');
   const listEl = document.getElementById('current-skills-list');
-  if (!modal) return;
+  if (!modal) {
+    isPaused = false;
+    return;
+  }
 
   if (isPaused) {
     if (listEl) {
@@ -282,6 +292,7 @@ function togglePause() {
       listEl.innerHTML = '<div style="font-size:12px; color:#cfd8dc; margin:8px 0; line-height:1.6;">' +
         (activeList.length > 0 ? activeList.join(' / ') : 'スキル未取得') + '</div>';
     }
+    modal.style.zIndex = '9999';
     modal.style.display = 'flex';
   } else {
     modal.style.display = 'none';
