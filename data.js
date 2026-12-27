@@ -91,8 +91,8 @@ function startBGM() {
   }, 220);
 }
 
-// 1.5 全50ステージ・チャプターデータ＆難易度スケーリング
-const MAX_STAGE_LIMIT = 50;
+// 1.5 全100ステージ・チャプターデータ（Ver.6.0）
+const MAX_STAGE_LIMIT = 100;
 
 const CHAPTER_THEMES = [
   { name: 'Ch.1 荒廃した市街地', floorColor: '#1b241a', bgColor: '#10151c', bossName: '暴走メカゴリラ・Mk1', finalBossName: '深淵の魔王アビスロード' },
@@ -104,7 +104,17 @@ const CHAPTER_THEMES = [
   { name: 'Ch.7 呪われた暗黒森林', floorColor: '#1f162b', bgColor: '#100a17', bossName: '死霊騎士デュラハン', finalBossName: '冥界の死神タナトス' },
   { name: 'Ch.8 雷鳴の天空要塞', floorColor: '#1d2733', bgColor: '#0e141b', bossName: '雷撃機甲ワイバーン', finalBossName: '天空の雷帝ゼウス' },
   { name: 'Ch.9 混沌の次元裂け目', floorColor: '#2b1326', bgColor: '#160813', bossName: '次元捕食者ヴォイドビースト', finalBossName: '混沌の覇王カオス' },
-  { name: 'Ch.10 神々の終焉・虚無の玉座', floorColor: '#241418', bgColor: '#12070a', bossName: '終焉の裁定者セラフィム', finalBossName: '創世と破壊の邪神ラグナロク' }
+  { name: 'Ch.10 虚無の玉座', floorColor: '#241418', bgColor: '#12070a', bossName: '終焉の裁定者セラフィム', finalBossName: '破壊の邪神ラグナロク' },
+  { name: 'Ch.11 深淵の溶岩神殿', floorColor: '#331510', bgColor: '#1c0805', bossName: '獄炎竜バハムート', finalBossName: '魔界大帝サタン' },
+  { name: 'Ch.12 銀河の星屑回廊', floorColor: '#131d36', bgColor: '#070b1a', bossName: '星喰いワーム', finalBossName: '銀河守護神ア스트ラル' },
+  { name: 'Ch.13 機械仕掛けの迷宮', floorColor: '#222629', bgColor: '#0f1113', bossName: '超重装タイタンMk-X', finalBossName: '機神デウス・エクス' },
+  { name: 'Ch.14 紅蓮の血塗られた城', floorColor: '#2e1018', bgColor: '#17060b', bossName: '吸血鬼公爵カーミラ', finalBossName: '真祖ドラキュラ伯爵' },
+  { name: 'Ch.15 忘却の海底神殿', floorColor: '#102830', bgColor: '#061318', bossName: '深海魔獣クラーケン', finalBossName: '海神ポセイドン' },
+  { name: 'Ch.16 黄金の天空神殿', floorColor: '#2e2712', bgColor: '#171307', bossName: '黄金の獅子王レオ', finalBossName: '太陽神アポロン' },
+  { name: 'Ch.17 異次元の狭間', floorColor: '#231333', bgColor: '#11071a', bossName: '次元観測者ウォッチャー', finalBossName: '虚空の支配者アザトース' },
+  { name: 'Ch.18 終末の荒野', floorColor: '#29201a', bgColor: '#140f0c', bossName: '黙示録の騎士ウォー', finalBossName: '終末の獣ベヒーモス' },
+  { name: 'Ch.19 神々の黄昏', floorColor: '#1b2234', bgColor: '#0b0e18', bossName: '戦乙女ヴァルキリー', finalBossName: '主神オーディン' },
+  { name: 'Ch.20 創世の終着点・エデン', floorColor: '#261e2e', bgColor: '#120c17', bossName: '聖域の守護天使メタトロン', finalBossName: '創世神アルセウス・オメガ' }
 ];
 
 function getStageInfo(stageNum) {
@@ -113,15 +123,16 @@ function getStageInfo(stageNum) {
   const theme = CHAPTER_THEMES[chapterIdx];
   const subStage = ((s - 1) % 5) + 1;
 
-  const hpMult = 1.85 * Math.pow(1.36, s - 1) * (1 + (s - 1) * 0.75);
-  const atkMult = 1.3 * Math.pow(1.22, s - 1) * (1 + (s - 1) * 0.25);
-  const spdBonus = Math.min(0.95, 0.2 + (s - 1) * 0.02);
+  // 攻撃力・スピードは控えめで、HPだけしっかり多いバランス
+  const hpMult = 1.65 * Math.pow(1.22, s - 1) * (1 + (s - 1) * 0.55);
+  const atkMult = 0.85 * Math.pow(1.07, s - 1) * (1 + (s - 1) * 0.08);
+  const spdBonus = Math.min(0.45, (s - 1) * 0.008);
 
   return {
     stage: s,
     chapterIdx,
     subStage,
-    title: `${theme.name} (${subStage}/5)`,
+    title: theme.name + ' (' + subStage + '/5)',
     theme,
     hpMult,
     atkMult,
@@ -129,11 +140,10 @@ function getStageInfo(stageNum) {
   };
 }
 
-// 2. 装備・キャラ・ペットマスターデータ（Ver.4.0 新武器2種追加：全12武器）
+// 2. 装備・キャラ・ペットマスターデータ（全14武器）
 const GRADE_NAMES = ['白(ノーマル)', '緑(グッド)', '青(ベター)', '紫(エクセレント)', '金(エピック)', '赤(レジェンド)'];
 
 const GEAR_MASTER = {
-  // 武器（全12種）
   kunai: { id: 'kunai', slot: 'weapon', name: 'クナイ', tier: 'B', icon: '🗡️', baseAtk: 25, baseHp: 0, evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll', cooldown: 32, dmg: 18 },
   katana: { id: 'katana', slot: 'weapon', name: 'カタナ', tier: 'B', icon: '🔪', baseAtk: 28, baseHp: 0, evoName: '妖刀・村正', evoIcon: '⛩️', evoPair: 'roninArmor', cooldown: 40, dmg: 26 },
   shotgun: { id: 'shotgun', slot: 'weapon', name: 'ショットガン', tier: 'A', icon: '🔫', baseAtk: 35, baseHp: 0, evoName: 'ガトリング', evoIcon: '🔥', evoPair: 'might', cooldown: 56, dmg: 15 },
@@ -144,26 +154,23 @@ const GEAR_MASTER = {
   chaos: { id: 'chaos', slot: 'weapon', name: '混沌の剣', tier: 'S', icon: '🔱', baseAtk: 62, baseHp: 0, evoName: '魂の裁決者', evoIcon: '👑', evoPair: 'magnet', cooldown: 28, dmg: 34 },
   voidgloves: { id: 'voidgloves', slot: 'weapon', name: '破壊者の手甲', tier: 'S', icon: '👊', baseAtk: 68, baseHp: 0, evoName: '神滅拳・覇王', evoIcon: '💥', evoPair: 'might', cooldown: 24, dmg: 42 },
   railgun: { id: 'railgun', slot: 'weapon', name: 'プラズマレールガン', tier: 'S', icon: '🛰️', baseAtk: 72, baseHp: 0, evoName: '超電磁・神雷砲', evoIcon: '⚡', evoPair: 'rapid', cooldown: 42, dmg: 52 },
+  frostscythe: { id: 'frostscythe', slot: 'weapon', name: 'フロストサイズ', tier: 'S', icon: '❄️', baseAtk: 74, baseHp: 0, evoName: '氷帝の死神鎌', evoIcon: '🧊', evoPair: 'exoBracer', cooldown: 34, dmg: 48 },
   twinlance: { id: 'twinlance', slot: 'weapon', name: '星滅の双槍', tier: 'SS', icon: '⚡', baseAtk: 95, baseHp: 0, evoName: '神鋳・星辰の双槍', evoIcon: '🌠', evoPair: 'rapid', cooldown: 26, dmg: 55 },
   amaterasu: { id: 'amaterasu', slot: 'weapon', name: '天叢雲の神器', tier: 'SS', icon: '☀️', baseAtk: 105, baseHp: 0, evoName: '真・三種の神器', evoIcon: '👑', evoPair: 'might', cooldown: 30, dmg: 60 },
+  grimoire: { id: 'grimoire', slot: 'weapon', name: '終焉の魔導書', tier: 'SS', icon: '📕', baseAtk: 112, baseHp: 0, evoName: '原初の黙示録', evoIcon: '🔯', evoPair: 'xpScroll', cooldown: 28, dmg: 64 },
 
-  // ネックレス
   trendyCharm: { id: 'trendyCharm', slot: 'necklace', name: 'トレンディチャーム', tier: 'A', icon: '📿', baseAtk: 22, baseHp: 0 },
   eternalNecklace: { id: 'eternalNecklace', slot: 'necklace', name: 'エターナルネックレス', tier: 'S', icon: '💎', baseAtk: 45, baseHp: 0 },
 
-  // グローブ
   fingerlessGloves: { id: 'fingerlessGloves', slot: 'gloves', name: 'フィンガーレス', tier: 'A', icon: '🧤', baseAtk: 24, baseHp: 0 },
   eternalGloves: { id: 'eternalGloves', slot: 'gloves', name: 'エターナルグローブ', tier: 'S', icon: '🥊', baseAtk: 48, baseHp: 0 },
 
-  // アーマー
   metalSuit: { id: 'metalSuit', slot: 'armor', name: 'メタルスーツ', tier: 'A', icon: '🦺', baseAtk: 0, baseHp: 80 },
   eternalSuit: { id: 'eternalSuit', slot: 'armor', name: 'エターナルバトルスーツ', tier: 'S', icon: '🛡️', baseAtk: 0, baseHp: 160, revive: true },
 
-  // ベルト
   stylishBelt: { id: 'stylishBelt', slot: 'belt', name: 'スタイリッシュベルト', tier: 'A', icon: '🎗️', baseAtk: 0, baseHp: 60 },
   twistingBelt: { id: 'twistingBelt', slot: 'belt', name: '混沌のベルト', tier: 'S', icon: '🌀', baseAtk: 15, baseHp: 120 },
 
-  // ブーツ
   lightRunners: { id: 'lightRunners', slot: 'boots', name: 'ライトランナー', tier: 'A', icon: '👢', baseAtk: 0, baseHp: 65, spdBonus: 0.1 },
   voidTreads: { id: 'voidTreads', slot: 'boots', name: '破壊者フットアーマー', tier: 'S', icon: '🥾', baseAtk: 10, baseHp: 130, spdBonus: 0.18 }
 };
@@ -187,8 +194,8 @@ const SAVE_KEY = 'miniSurvivorMasterSave';
 
 function getDefaultSave() {
   return {
-    gems: 500,
-    coins: 500,
+    gems: 1000,
+    coins: 1000,
     maxStage: 1,
     lastPatrolTime: Date.now(),
     selectedSurvivor: 'common',
@@ -307,7 +314,7 @@ function getPlayerTotalStats() {
 
 function switchLobbyTab(tabName, btnEl) {
   document.querySelectorAll('.lobby-tab').forEach(el => el.style.display = 'none');
-  const target = document.getElementById(`tab-${tabName}`);
+  const target = document.getElementById('tab-' + tabName);
   if (target) target.style.display = 'flex';
   document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
@@ -316,7 +323,7 @@ function switchLobbyTab(tabName, btnEl) {
 
 function switchEquipSub(subName, btnEl) {
   document.querySelectorAll('.equip-sub-view').forEach(el => el.style.display = 'none');
-  const target = document.getElementById(`sub-${subName}`);
+  const target = document.getElementById('sub-' + subName);
   if (target) target.style.display = 'block';
   document.querySelectorAll('.sub-tab-btn').forEach(el => el.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
@@ -354,13 +361,14 @@ function mergeGear(masterId, grade) {
   saveGame();
 }
 
+// パトロール放置報酬：ダイヤ獲得量さらに増量
 function getPatrolReward() {
   const last = saveData.lastPatrolTime || Date.now();
   const elapsedMs = Math.max(0, Date.now() - last);
   const mins = Math.min(1440, Math.floor(elapsedMs / 60000));
   const effectiveMins = Math.max(1, mins);
-  const coins = effectiveMins * (20 + saveData.maxStage * 18);
-  const gems = Math.floor(effectiveMins / 5) * 6 + 10 + Math.floor(saveData.maxStage * 1.5);
+  const coins = effectiveMins * (30 + saveData.maxStage * 25);
+  const gems = effectiveMins * 6 + 60 + saveData.maxStage * 10;
   return { mins, coins, gems };
 }
 
@@ -371,7 +379,7 @@ function claimPatrol() {
   saveData.lastPatrolTime = Date.now();
   playSE('levelup');
   saveGame();
-  alert(`🚓 パトロール報酬を受け取りました！\n🪙 コイン +${reward.coins}\n💎 ジェム +${reward.gems}`);
+  alert('🚓 パトロール報酬を受け取りました！\n🪙 コイン +' + reward.coins + '\n💎 ダイヤ +' + reward.gems);
 }
 
 function getTalentCost(type) {
@@ -387,15 +395,16 @@ function upgradeTalent(type) {
   saveGame();
 }
 
+// ド派手演出付きガチャ
 function pullCrate(times) {
   const cost = times === 10 ? 900 : 100;
   const logEl = document.getElementById('gacha-log');
   if (saveData.gems < cost) {
-    if (logEl) logEl.innerHTML = '<span style="color:#ff5252;">💎 ジェムが足りません！バトルやパトロールで集めよう</span>';
+    if (logEl) logEl.innerHTML = '<span style="color:#ff5252;">💎 ダイヤが足りません！バトルやパトロールで集めよう</span>';
     return;
   }
   saveData.gems -= cost;
-  playSE('levelup');
+  playSE('shoot');
 
   const allGears = Object.values(GEAR_MASTER);
   const ssGears = allGears.filter(g => g.tier === 'SS');
@@ -403,24 +412,27 @@ function pullCrate(times) {
   const aGears = allGears.filter(g => g.tier === 'A');
   const bGears = allGears.filter(g => g.tier === 'B');
 
-  let logHtml = `<b>🎁 ${times}回開封結果：</b><br>`;
+  let logHtml = '<b>🎁 ' + times + '回開封結果：</b><br>';
+  const results = [];
 
   for (let t = 0; t < times; t++) {
     const r = Math.random();
-    if (r < 0.14) {
+    if (r < 0.16) {
       const lockedSurvs = Object.keys(SURVIVORS).filter(id => !saveData.unlockedSurvivors.includes(id));
       const lockedPets = Object.keys(PETS).filter(id => !saveData.unlockedPets.includes(id));
       if (lockedSurvs.length > 0 && Math.random() < 0.5) {
         const sId = lockedSurvs[0];
         saveData.unlockedSurvivors.push(sId);
         saveData.selectedSurvivor = sId;
-        logHtml += `<span style="color:#ff1744;">★キャラ解放！ ${SURVIVORS[sId].name}</span><br>`;
+        logHtml += '<span style="color:#ff1744;">★キャラ解放！ ' + SURVIVORS[sId].name + '</span><br>';
+        results.push({ tier: 'SS', icon: '🦸', name: SURVIVORS[sId].name, sub: 'サバイバー解放！' });
         continue;
       } else if (lockedPets.length > 0) {
         const pId = lockedPets[0];
         saveData.unlockedPets.push(pId);
         saveData.selectedPet = pId;
-        logHtml += `<span style="color:#00e5ff;">★ペット解放！ ${PETS[pId].icon} ${PETS[pId].name}</span><br>`;
+        logHtml += '<span style="color:#00e5ff;">★ペット解放！ ' + PETS[pId].icon + ' ' + PETS[pId].name + '</span><br>';
+        results.push({ tier: 'SS', icon: PETS[pId].icon, name: PETS[pId].name, sub: 'ペット解放！' });
         continue;
       }
     }
@@ -428,13 +440,13 @@ function pullCrate(times) {
     let chosen = bGears[0];
     let grade = 0;
     const gr = Math.random();
-    if (gr < 0.03) {
+    if (gr < 0.06) {
       chosen = ssGears[Math.floor(Math.random() * ssGears.length)];
       grade = 3;
-    } else if (gr < 0.11) {
+    } else if (gr < 0.18) {
       chosen = sGears[Math.floor(Math.random() * sGears.length)];
       grade = 2;
-    } else if (gr < 0.45) {
+    } else if (gr < 0.54) {
       chosen = aGears[Math.floor(Math.random() * aGears.length)];
       grade = 1;
     } else {
@@ -445,12 +457,47 @@ function pullCrate(times) {
     saveData.bag.push({ uid: saveData.nextUid++, masterId: chosen.id, grade: grade });
     if (!saveData.dexUnlocked.includes(chosen.id)) saveData.dexUnlocked.push(chosen.id);
 
+    const gradeShort = GRADE_NAMES[grade].split('(')[0];
     const color = chosen.tier === 'SS' ? '#00e5ff' : (chosen.tier === 'S' ? '#ff1744' : (chosen.tier === 'A' ? '#ffd54f' : '#fff'));
-    logHtml += `<span style="color:${color};">[${chosen.tier}] ${chosen.icon} ${chosen.name} (${GRADE_NAMES[grade].split('(')[0]})</span><br>`;
+    logHtml += '<span style="color:' + color + ';">[' + chosen.tier + '] ' + chosen.icon + ' ' + chosen.name + ' (' + gradeShort + ')</span><br>';
+    results.push({ tier: chosen.tier, icon: chosen.icon, name: chosen.name, sub: '[' + chosen.tier + '級] ' + gradeShort });
   }
 
   if (logEl) logEl.innerHTML = logHtml;
   saveGame();
+
+  // ガチャ演出モーダルを起動
+  const modal = document.getElementById('gacha-modal');
+  const animStage = document.getElementById('gacha-anim-stage');
+  const cardsGrid = document.getElementById('gacha-cards-grid');
+  const closeBtn = document.getElementById('gacha-close-btn');
+  if (modal && animStage && cardsGrid && closeBtn) {
+    modal.style.display = 'flex';
+    animStage.style.display = 'block';
+    cardsGrid.style.display = 'none';
+    closeBtn.style.display = 'none';
+    cardsGrid.innerHTML = '';
+
+    setTimeout(() => {
+      playSE('levelup');
+      animStage.style.display = 'none';
+      cardsGrid.style.display = 'grid';
+      closeBtn.style.display = 'block';
+
+      results.forEach((res, idx) => {
+        const card = document.createElement('div');
+        card.className = 'gacha-reveal-card tier-' + res.tier;
+        card.style.animationDelay = (idx * 0.06) + 's';
+        card.innerHTML = '<div style="font-size:28px;">' + res.icon + '</div><div style="font-size:11px;font-weight:bold;color:#fff;">' + res.name + '</div><div style="font-size:10px;color:#ffd54f;">' + res.sub + '</div>';
+        cardsGrid.appendChild(card);
+      });
+    }, 650);
+  }
+}
+
+function closeGachaModal() {
+  const modal = document.getElementById('gacha-modal');
+  if (modal) modal.style.display = 'none';
 }
 
 function changeStage(delta) {
@@ -472,38 +519,46 @@ function updateLobbyUI() {
 
   const sInfo = getStageInfo(selectedStage);
   setTextSafe('chapter-name-text', sInfo.title);
-  setTextSafe('stage-reward-text', `クリア報酬: 💎${100 + selectedStage * 60} / 🪙${200 + selectedStage * 150}`);
+  setTextSafe('stage-reward-text', 'クリア報酬: 💎' + (500 + selectedStage * 200) + ' / 🪙' + (300 + selectedStage * 200));
 
   const pRev = getPatrolReward();
-  setTextSafe('patrol-status-text', `蓄積(${pRev.mins}分): 🪙${pRev.coins} / 💎${pRev.gems}`);
+  setTextSafe('patrol-status-text', '蓄積(' + pRev.mins + '分): 🪙' + pRev.coins + ' / 💎' + pRev.gems);
 
   ['atk', 'hp', 'spd', 'heal'].forEach(t => {
-    setTextSafe(`t-${t}-lv`, saveData.talents[t] || 1);
-    setTextSafe(`t-${t}-cost`, `🪙 ${getTalentCost(t)}`);
+    setTextSafe('t-' + t + '-lv', saveData.talents[t] || 1);
+    setTextSafe('t-' + t + '-cost', '🪙 ' + getTalentCost(t));
   });
 
   const defaultIcons = { weapon: '🗡️', necklace: '📿', gloves: '🧤', armor: '🦺', belt: '🎗️', boots: '👢' };
+  const slotLabels = { weapon: '武器', necklace: '首飾', gloves: '手甲', armor: '鎧', belt: '腰帯', boots: '靴' };
+  const summaryParts = [];
+
   Object.keys(defaultIcons).forEach(slot => {
-    const el = document.getElementById(`slot-${slot}`);
+    const el = document.getElementById('slot-' + slot);
     if (!el) return;
     const uid = saveData.equipped[slot];
     const item = uid ? saveData.bag.find(i => i.uid === uid) : null;
     const lv = saveData.slotLevels[slot] || 1;
     if (item && GEAR_MASTER[item.masterId]) {
       const m = GEAR_MASTER[item.masterId];
-      el.innerHTML = `${m.icon}<span class="slot-lv-tag">Lv.${lv}</span>`;
-      el.className = `gear-slot grade-${item.grade} ${m.tier === 'SS' ? 'tier-SS' : ''}`;
+      el.innerHTML = m.icon + '<span class="slot-lv-tag">Lv.' + lv + '</span>';
+      el.className = 'gear-slot grade-' + item.grade + (m.tier === 'SS' ? ' tier-SS' : '');
       el.style.opacity = '1';
+      summaryParts.push(m.icon + m.name + '[' + m.tier + ']');
     } else {
-      el.innerHTML = `${defaultIcons[slot]}<span class="slot-lv-tag">Lv.${lv}</span>`;
+      el.innerHTML = defaultIcons[slot] + '<span class="slot-lv-tag">Lv.' + lv + '</span>';
       el.className = 'gear-slot';
       el.style.opacity = '0.45';
+      summaryParts.push(slotLabels[slot] + ':未装備');
     }
   });
 
+  const sumBox = document.getElementById('equipped-summary-box');
+  if (sumBox) sumBox.innerHTML = '<b>装備中：</b>' + summaryParts.join(' / ');
+
   const stats = getPlayerTotalStats();
-  setTextSafe('total-power-text', `ATK: ${stats.totalAtk} / HP: ${stats.totalHp}`);
-  setTextSafe('btn-upgrade-gear', `⬆️ 装備一括強化 (🪙${getUpgradeAllCost()})`);
+  setTextSafe('total-power-text', 'ATK: ' + stats.totalAtk + ' / HP: ' + stats.totalHp);
+  setTextSafe('btn-upgrade-gear', '⬆️ 装備一括強化 (🪙' + getUpgradeAllCost() + ')');
 
   const bagGrid = document.getElementById('gear-bag-grid');
   if (bagGrid) {
@@ -515,9 +570,11 @@ function updateLobbyUI() {
     filteredBag.forEach(item => {
       const m = GEAR_MASTER[item.masterId];
       const isEquipped = saveData.equipped[m.slot] === item.uid;
+      const gradeMult = 1 + (item.grade || 0) * 0.45;
+      const statStr = m.baseAtk > 0 ? ('ATK+' + Math.floor(m.baseAtk * gradeMult)) : ('HP+' + Math.floor(m.baseHp * gradeMult));
       const div = document.createElement('div');
-      div.className = `bag-item grade-${item.grade} ${m.tier === 'SS' ? 'tier-SS' : ''} ${isEquipped ? 'equipped-mark' : ''}`;
-      div.innerHTML = `${m.icon}<span class="bag-name">${m.name}</span>`;
+      div.className = 'bag-item grade-' + item.grade + (m.tier === 'SS' ? ' tier-SS' : '') + (isEquipped ? ' equipped-mark' : '');
+      div.innerHTML = m.icon + '<span class="bag-name">' + m.name + '</span><span class="bag-stat">' + statStr + '</span>';
       div.onclick = () => equipGear(item.uid);
       bagGrid.appendChild(div);
     });
@@ -529,7 +586,7 @@ function updateLobbyUI() {
     const counts = {};
     saveData.bag.forEach(i => {
       if (!i || !GEAR_MASTER[i.masterId]) return;
-      const key = `${i.masterId}_${i.grade}`;
+      const key = i.masterId + '_' + i.grade;
       counts[key] = (counts[key] || 0) + 1;
     });
     Object.keys(counts).forEach(key => {
@@ -540,9 +597,9 @@ function updateLobbyUI() {
       const cnt = counts[key];
       const canMerge = cnt >= 3 && grade < 5;
       const div = document.createElement('div');
-      div.className = `bag-item grade-${grade} ${m.tier === 'SS' ? 'tier-SS' : ''}`;
+      div.className = 'bag-item grade-' + grade + (m.tier === 'SS' ? ' tier-SS' : '');
       div.style.opacity = canMerge ? '1' : '0.45';
-      div.innerHTML = `${m.icon}<span class="bag-name">${m.name}<br>(${cnt}/3)</span>`;
+      div.innerHTML = m.icon + '<span class="bag-name">' + m.name + '<br>(' + cnt + '/3)</span>';
       if (canMerge) div.onclick = () => mergeGear(mId, grade);
       mergeGrid.appendChild(div);
     });
@@ -555,9 +612,9 @@ function updateLobbyUI() {
       const unlocked = saveData.unlockedSurvivors.includes(s.id);
       const selected = saveData.selectedSurvivor === s.id;
       const div = document.createElement('div');
-      div.className = `select-card ${selected ? 'selected' : ''}`;
+      div.className = 'select-card' + (selected ? ' selected' : '');
       div.style.opacity = unlocked ? '1' : '0.4';
-      div.innerHTML = `<div style="width:20px;height:20px;border-radius:50%;background:${s.isPanda ? '#fff' : s.capColor};margin:2px auto;border:2px solid #000;"></div><div style="font-size:11px; font-weight:bold;">${unlocked ? s.name : '🔒未解放'}</div><div style="font-size:9px; color:#b0bec5;">${s.desc}</div>`;
+      div.innerHTML = '<div style="width:20px;height:20px;border-radius:50%;background:' + (s.isPanda ? '#fff' : s.capColor) + ';margin:2px auto;border:2px solid #000;"></div><div style="font-size:11px; font-weight:bold;">' + (unlocked ? s.name : '🔒未解放') + '</div><div style="font-size:9px; color:#b0bec5;">' + s.desc + '</div>';
       if (unlocked) div.onclick = () => { saveData.selectedSurvivor = s.id; saveGame(); playSE('gem'); };
       charRow.appendChild(div);
     });
@@ -570,25 +627,25 @@ function updateLobbyUI() {
       const unlocked = saveData.unlockedPets.includes(p.id);
       const selected = saveData.selectedPet === p.id;
       const div = document.createElement('div');
-      div.className = `select-card ${selected ? 'selected' : ''}`;
+      div.className = 'select-card' + (selected ? ' selected' : '');
       div.style.opacity = unlocked ? '1' : '0.4';
-      div.innerHTML = `<div style="font-size:24px;">${unlocked ? p.icon : '🔒'}</div><div style="font-size:11px; font-weight:bold;">${p.name}</div><div style="font-size:9px; color:#b0bec5;">${p.desc}</div>`;
+      div.innerHTML = '<div style="font-size:24px;">' + (unlocked ? p.icon : '🔒') + '</div><div style="font-size:11px; font-weight:bold;">' + p.name + '</div><div style="font-size:9px; color:#b0bec5;">' + p.desc + '</div>';
       if (unlocked) div.onclick = () => { saveData.selectedPet = p.id; saveGame(); playSE('gem'); };
       petRow.appendChild(div);
     });
   }
 
   const dex = getDexBonus();
-  setTextSafe('dex-bonus-text', `図鑑解放ボーナス(${dex.count}/${Object.keys(GEAR_MASTER).length})：ATK +${dex.pct}% / HP +${dex.pct}%`);
+  setTextSafe('dex-bonus-text', '図鑑解放ボーナス(' + dex.count + '/' + Object.keys(GEAR_MASTER).length + ')：ATK +' + dex.pct + '% / HP +' + dex.pct + '%');
   const dexGrid = document.getElementById('dex-list-grid');
   if (dexGrid) {
     dexGrid.innerHTML = '';
     Object.values(GEAR_MASTER).forEach(m => {
       const has = saveData.dexUnlocked.includes(m.id);
       const div = document.createElement('div');
-      div.className = `bag-item ${m.tier === 'SS' ? 'tier-SS' : ''}`;
+      div.className = 'bag-item' + (m.tier === 'SS' ? ' tier-SS' : '');
       div.style.opacity = has ? '1' : '0.3';
-      div.innerHTML = `${has ? m.icon : '❓'}<span class="bag-name">[${m.tier}] ${m.name}</span>`;
+      div.innerHTML = (has ? m.icon : '❓') + '<span class="bag-name">[' + m.tier + '] ' + m.name + '</span>';
       dexGrid.appendChild(div);
     });
   }
