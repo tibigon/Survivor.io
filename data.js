@@ -91,7 +91,7 @@ function startBGM() {
   }, 220);
 }
 
-// 1.5 全100ステージ・チャプター＆ランダムギミックデータ（Ver.7.0）
+// 1.5 全100ステージ・チャプター＆ランダム形状・ギミックデータ（Ver.8.0）
 const MAX_STAGE_LIMIT = 100;
 
 const CHAPTER_THEMES = [
@@ -115,6 +115,14 @@ const CHAPTER_THEMES = [
   { name: 'Ch.18 終末の荒野', floorColor: '#29201a', bgColor: '#140f0c', bossName: '黙示録の騎士ウォー', finalBossName: '終末の獣ベヒーモス' },
   { name: 'Ch.19 神々の黄昏', floorColor: '#1b2234', bgColor: '#0b0e18', bossName: '戦乙女ヴァルキリー', finalBossName: '主神オーディン' },
   { name: 'Ch.20 創世の終着点・エデン', floorColor: '#261e2e', bgColor: '#120c17', bossName: '聖域の守護天使メタトロン', finalBossName: '創世神アルセウス・オメガ' }
+];
+
+const STAGE_LAYOUTS = [
+  { id: 'standard', name: '標準アリーナ', halfW: 450, halfH: 450, pattern: 'grid' },
+  { id: 'vast', name: '広大フィールド(超広)', halfW: 680, halfH: 680, pattern: 'hex' },
+  { id: 'colosseum', name: '狭小コロシアム(密集)', halfW: 320, halfH: 320, pattern: 'temple' },
+  { id: 'corridor_v', name: '縦長回廊ステージ', halfW: 250, halfH: 720, pattern: 'lava' },
+  { id: 'bridge_h', name: '横長大橋ステージ', halfW: 720, halfH: 250, pattern: 'ice' }
 ];
 
 const STAGE_MODIFIERS = [
