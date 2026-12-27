@@ -1,4 +1,4 @@
-// 描画処理専用ファイル（Ver.6.0 エフェクト超強化＋ロビーキャラ縦長解消＋全14武器イラスト）
+// 描画処理専用ファイル（Ver.8.0 可変ステージ形状＆床模様＋エフェクト超強化＋全14武器イラスト）
 
 function drawWeaponArt(targetCtx, facingDir, weaponId, isEvoMain) {
   targetCtx.save();
@@ -146,7 +146,6 @@ function drawLobbyCharacters() {
   const weaponId = stats.weaponMaster.id;
   const petData = PETS[saveData.selectedPet] || PETS.dog;
 
-  // ロビー画面（160x140 1:1比率で縦長完全解消）
   const lobbyCanvas = document.getElementById('lobbyCharCanvas');
   if (lobbyCanvas && lobbyCanvas.offsetParent !== null) {
     const lCtx = lobbyCanvas.getContext('2d');
@@ -162,7 +161,6 @@ function drawLobbyCharacters() {
     lCtx.fillText(petData.icon, 42, 105 - bob * 0.8);
   }
 
-  // 装備画面（110x100 1:1比率で縦長完全解消）
   const equipCanvas = document.getElementById('equipCharCanvas');
   if (equipCanvas && equipCanvas.offsetParent !== null) {
     const eCtx = equipCanvas.getContext('2d');
@@ -181,7 +179,6 @@ function drawLobbyCharacters() {
 setInterval(drawLobbyCharacters, 40);
 
 function drawPlayer(x, y) {
-  // プレイヤー足元のパワーオーラリング（エフェクト強化）
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const auraColor = evoState.mainWeapon ? 'rgba(255, 213, 79, 0.45)' : 'rgba(0, 229, 255, 0.25)';
@@ -596,30 +593,100 @@ function draw() {
   ctx.save();
   ctx.translate(camX, camY);
 
-  const sInfo = getStageInfo(selectedStage);
+  const sInfo = getStageInfo(selectedStage, activeStageTheme);
   document.getElementById('game-container').style.background = sInfo.theme.bgColor;
 
+  const halfW = (typeof arenaHalfW !== 'undefined') ? arenaHalfW : 450;
+  const halfH = (typeof arenaHalfH !== 'undefined') ? arenaHalfH : 450;
+  const pat = (typeof activeStageLayout !== 'undefined' && activeStageLayout) ? activeStageLayout.pattern : 'grid';
+
   ctx.fillStyle = '#070a0e';
-  ctx.fillRect(-ARENA_HALF - 300, -ARENA_HALF - 300, (ARENA_HALF + 300) * 2, (ARENA_HALF + 300) * 2);
+  ctx.fillRect(-halfW - 400, -halfH - 400, (halfW + 400) * 2, (halfH + 400) * 2);
 
   ctx.fillStyle = sInfo.theme.floorColor;
-  ctx.fillRect(-ARENA_HALF, -ARENA_HALF, ARENA_HALF * 2, ARENA_HALF * 2);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 2;
-  const gridSize = 60;
-  for (let x = -ARENA_HALF; x <= ARENA_HALF; x += gridSize) {
-    ctx.beginPath(); ctx.moveTo(x, -ARENA_HALF); ctx.lineTo(x, ARENA_HALF); ctx.stroke();
-  }
-  for (let y = -ARENA_HALF; y <= ARENA_HALF; y += gridSize) {
-    ctx.beginPath(); ctx.moveTo(-ARENA_HALF, y); ctx.lineTo(ARENA_HALF, y); ctx.stroke();
-  }
+  ctx.fillRect(-halfW, -halfH, halfW * 2, halfH * 2);
 
   ctx.save();
-  ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 15;
-  ctx.strokeStyle = bossArena ? '#ff1744' : '#ff5252';
+  ctx.beginPath();
+  ctx.rect(-halfW, -halfH, halfW * 2, halfH * 2);
+  ctx.clip();
+
+  if (pat === 'hex') {
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+    ctx.lineWidth = 2;
+    const r = 45;
+    for (let y = -halfH; y <= halfH + r; y += r * 1.5) {
+      for (let x = -halfW; x <= halfW + r; x += r * 1.732) {
+        const cx = x + (Math.round(y / (r * 1.5)) % 2 === 0 ? 0 : r * 0.866);
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const px = cx + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+  } else if (pat === 'temple') {
+    ctx.strokeStyle = 'rgba(255, 213, 79, 0.15)';
+    ctx.lineWidth = 2;
+    for (let x = -halfW; x <= halfW; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, -halfH); ctx.lineTo(x, halfH); ctx.stroke();
+    }
+    for (let y = -halfH; y <= halfH; y += 80) {
+      ctx.beginPath(); ctx.moveTo(-halfW, y); ctx.lineTo(halfW, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 213, 79, 0.22)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 140, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 95, 0, Math.PI * 2); ctx.stroke();
+  } else if (pat === 'lava') {
+    ctx.strokeStyle = 'rgba(255, 87, 34, 0.28)';
+    ctx.lineWidth = 3;
+    for (let y = -halfH; y <= halfH; y += 110) {
+      ctx.beginPath();
+      ctx.moveTo(-halfW, y);
+      ctx.lineTo(-halfW * 0.3, y + 25);
+      ctx.lineTo(halfW * 0.2, y - 20);
+      ctx.lineTo(halfW, y + 15);
+      ctx.stroke();
+    }
+  } else if (pat === 'ice') {
+    ctx.strokeStyle = 'rgba(132, 255, 255, 0.18)';
+    ctx.lineWidth = 2;
+    for (let x = -halfW; x <= halfW; x += 90) {
+      for (let y = -halfH; y <= halfH; y += 90) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 35); ctx.lineTo(x + 35, y);
+        ctx.lineTo(x, y + 35); ctx.lineTo(x - 35, y);
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 2;
+    for (let x = -halfW; x <= halfW; x += 60) {
+      ctx.beginPath(); ctx.moveTo(x, -halfH); ctx.lineTo(x, halfH); ctx.stroke();
+    }
+    for (let y = -halfH; y <= halfH; y += 60) {
+      ctx.beginPath(); ctx.moveTo(-halfW, y); ctx.lineTo(halfW, y); ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  [[-halfW + 30, -halfH + 30], [halfW - 30, -halfH + 30], [-halfW + 30, halfH - 30], [halfW - 30, halfH - 30]].forEach(([px, py]) => {
+    ctx.beginPath(); ctx.arc(px, py, 18, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+
+  ctx.save();
+  ctx.shadowColor = bossArena ? '#ff1744' : '#00e5ff';
+  ctx.shadowBlur = 18;
+  ctx.strokeStyle = bossArena ? '#ff1744' : '#00e5ff';
   ctx.lineWidth = bossArena ? 8 : 5;
-  ctx.strokeRect(-ARENA_HALF, -ARENA_HALF, ARENA_HALF * 2, ARENA_HALF * 2);
+  ctx.strokeRect(-halfW, -halfH, halfW * 2, halfH * 2);
   ctx.restore();
 
   for (const w of bossWarnings) {
