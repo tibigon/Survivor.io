@@ -1,4 +1,4 @@
-// メインゲームループ・Ver.6.0（💎ダイヤ大増量・エフェクト超強化・全100ステージ対応）
+// メインゲームループ・Ver.7.0（フリーズ完全解消＋ランダムステージギミック＋全14武器＋💎ダイヤ大増量）
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -25,6 +25,9 @@ let rush1Done = false;
 let rush2Done = false;
 let rushBossTimer = 0;
 let bossArena = false;
+
+let activeStageTheme = null;
+let activeStageModifier = null;
 
 let player = {};
 let petObj = null;
@@ -127,28 +130,40 @@ function startGame(mode = 'normal') {
   bossArena = false;
   ultCutin = null;
 
+  // ステージのランダムテーマ＆ランダムギミックを抽選
+  if (typeof CHAPTER_THEMES !== 'undefined' && CHAPTER_THEMES.length > 0) {
+    activeStageTheme = CHAPTER_THEMES[Math.floor(Math.random() * CHAPTER_THEMES.length)];
+  }
+  if (typeof STAGE_MODIFIERS !== 'undefined' && STAGE_MODIFIERS.length > 0) {
+    activeStageModifier = STAGE_MODIFIERS[Math.floor(Math.random() * STAGE_MODIFIERS.length)];
+  } else {
+    activeStageModifier = { id: 'normal', name: '標準戦場', color: '#fff' };
+  }
+
+  const modId = activeStageModifier.id;
   const stats = getPlayerTotalStats();
   const wp = stats.weaponMaster;
-  const healMult = 1 + (saveData.talents.heal - 1) * 0.15;
+  const healMult = 1 + ((saveData.talents.heal || 1) - 1) * 0.15;
 
   player = {
     x: 0, y: 0, radius: 18,
-    speed: 3.3 * stats.spdMult,
+    speed: 3.3 * stats.spdMult * (modId === 'hyper_speed' ? 1.28 : 1.0),
     hp: stats.totalHp, maxHp: stats.totalHp,
     hasRevive: stats.hasRevive,
     invulnTimer: 0,
     healMult: healMult,
-    lv: 1, xp: 0, nextXp: 8, xpMult: 1.0,
+    lv: 1, xp: 0, nextXp: 8,
+    xpMult: modId === 'elite_invasion' ? 2.0 : 1.0,
     facing: 1, aimAngle: 0, walkCycle: 0,
     weaponId: wp.id,
     baseDamage: wp.dmg,
     damageMult: stats.totalAtk / 50,
     armorMult: 1.0,
     durationMult: 1.0,
-    attackCooldown: wp.cooldown,
+    attackCooldown: Math.max(8, Math.floor(wp.cooldown * (modId === 'hyper_speed' ? 0.72 : 1.0))),
     attackTimer: 0,
     extraProjectiles: 0,
-    magnetRange: 95,
+    magnetRange: modId === 'magnet_field' ? 240 : 95,
     ultCharge: 100,
     ultActiveTimer: 0,
     guardianCount: 0, guardianAngle: 0,
@@ -188,12 +203,22 @@ function startGame(mode = 'normal') {
     drill: false, destroyer: false, boomerang: false, brick: false, soccer: false, forceField: false
   };
 
-  for (let i = 0; i < 8; i++) spawnCrate();
+  const crateCount = modId === 'treasure_land' ? 18 : 8;
+  for (let i = 0; i < crateCount; i++) spawnCrate();
 
   document.getElementById('lobby-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   document.getElementById('boss-hud').style.display = 'none';
-  document.getElementById('rush-banner').style.display = 'none';
+
+  const banner = document.getElementById('rush-banner');
+  if (banner) {
+    banner.style.display = 'block';
+    banner.style.borderColor = activeStageModifier.color;
+    banner.style.color = activeStageModifier.color;
+    banner.innerText = '🎲 STAGE ' + selectedStage + '：' + activeStageModifier.name;
+    setTimeout(() => { banner.style.display = 'none'; }, 4000);
+  }
+
   updateUltUI();
   startBGM();
 }
@@ -409,10 +434,13 @@ function triggerHordeRush() {
   playSE('boom');
   cameraShake = 14;
   const banner = document.getElementById('rush-banner');
-  banner.style.display = 'block';
-  setTimeout(() => banner.style.display = 'none', 3500);
+  if (banner) {
+    banner.style.display = 'block';
+    banner.innerText = '⚠️ HORDE RUSH！大群接近中！ ⚠️';
+    setTimeout(() => { banner.style.display = 'none'; }, 3500);
+  }
 
-  const sInfo = getStageInfo(selectedStage);
+  const sInfo = getStageInfo(selectedStage, activeStageTheme);
   const rushCount = Math.min(65, 45 + Math.floor(selectedStage * 0.4));
 
   for (let i = 0; i < rushCount; i++) {
@@ -447,9 +475,10 @@ function triggerHordeRush() {
 
 function spawnEnemy() {
   const elapsedSec = Math.floor(playFrames / 60);
-  const sInfo = getStageInfo(selectedStage);
+  const sInfo = getStageInfo(selectedStage, activeStageTheme);
   const timeMult = 1 + (elapsedSec / 14);
   const hyperMult = gameMode === 'hyper' ? 1.55 : 1.0;
+  const modId = activeStageModifier ? activeStageModifier.id : 'normal';
 
   const side = Math.floor(Math.random() * 4);
   let rx = (Math.random() - 0.5) * (ARENA_HALF * 1.85);
@@ -463,16 +492,17 @@ function spawnEnemy() {
   let kind = 'normal';
   let isElite = false;
 
-  if (elapsedSec > 10 && r < 0.13) { kind = selectedStage >= 4 ? 'titan' : 'shield'; isElite = true; }
-  else if (selectedStage >= 7 && elapsedSec > 8 && r < 0.24) { kind = 'warlock'; }
-  else if (selectedStage >= 5 && elapsedSec > 6 && r < 0.35) { kind = 'assassin'; }
-  else if (selectedStage >= 3 && elapsedSec > 6 && r < 0.46) { kind = 'titan'; }
-  else if (elapsedSec > 10 && r < 0.56) { kind = 'ninja'; }
-  else if (elapsedSec > 14 && r < 0.65) { kind = 'laserBot'; }
-  else if (elapsedSec > 16 && r < 0.73) { kind = 'necro'; }
-  else if (elapsedSec > 8 && r < 0.81) { kind = 'shield'; }
-  else if (elapsedSec > 12 && r < 0.89) { kind = 'bomber'; }
-  else if (elapsedSec > 5 && r < 0.95) { kind = 'charger'; }
+  const eliteChance = modId === 'elite_invasion' ? 0.28 : 0.13;
+  if (elapsedSec > 8 && r < eliteChance) { kind = selectedStage >= 4 ? 'titan' : 'shield'; isElite = true; }
+  else if (selectedStage >= 7 && elapsedSec > 8 && r < 0.34) { kind = 'warlock'; }
+  else if (selectedStage >= 5 && elapsedSec > 6 && r < 0.44) { kind = 'assassin'; }
+  else if (selectedStage >= 3 && elapsedSec > 6 && r < 0.54) { kind = 'titan'; }
+  else if (elapsedSec > 10 && r < 0.63) { kind = 'ninja'; }
+  else if (elapsedSec > 14 && r < 0.71) { kind = 'laserBot'; }
+  else if (elapsedSec > 16 && r < 0.79) { kind = 'necro'; }
+  else if (elapsedSec > 8 && r < 0.86) { kind = 'shield'; }
+  else if (elapsedSec > 12 && r < 0.92) { kind = 'bomber'; }
+  else if (elapsedSec > 5 && r < 0.97) { kind = 'charger'; }
 
   let baseHp = 85;
   let spd = 1.9;
@@ -500,12 +530,12 @@ function spawnEnemy() {
     knockbackResist: kbResist,
     shootTimer: Math.floor(Math.random() * 90),
     fuseTimer: 0, warpTimer: 0, chargeTimer: 0, aimAngle: 0,
-    hitFlash: 0, slowTimer: 0
+    hitFlash: 0, slowTimer: modId === 'frost_world' ? 9999 : 0
   });
 }
 
 function spawnBoss(isFinal) {
-  const sInfo = getStageInfo(selectedStage);
+  const sInfo = getStageInfo(selectedStage, activeStageTheme);
   const baseHp = isFinal ? 16000 : 5200;
   const maxHp = Math.floor(baseHp * sInfo.hpMult);
 
@@ -561,7 +591,9 @@ function addFloatingText(x, y, text, color = '#fff', isCrit = false) {
 }
 
 function damageEnemy(e, rawDmg, applyFrost = false) {
-  const critChance = saveData.selectedSurvivor === 'yang' ? 0.35 : 0.18;
+  const modId = activeStageModifier ? activeStageModifier.id : 'normal';
+  const baseCrit = saveData.selectedSurvivor === 'yang' ? 0.35 : 0.18;
+  const critChance = modId === 'berserk_arena' ? Math.min(0.85, baseCrit + 0.35) : baseCrit;
   const isCrit = Math.random() < critChance;
   const dmg = Math.floor(rawDmg * player.damageMult * (isCrit ? 2.5 : 1.0));
   e.hp -= dmg;
@@ -581,6 +613,7 @@ function damageEnemy(e, rawDmg, applyFrost = false) {
 }
 
 function hitCratesAt(x, y, r, dmg) {
+  const modId = activeStageModifier ? activeStageModifier.id : 'normal';
   for (let i = crates.length - 1; i >= 0; i--) {
     const c = crates[i];
     if (Math.hypot(x - c.x, y - c.y) < r + c.radius) {
@@ -589,9 +622,12 @@ function hitCratesAt(x, y, r, dmg) {
       if (c.hp <= 0) {
         playSE('hit');
         spawnParticles(c.x, c.y, '#d7ccc8', 14, 5.5);
-        const dropTypes = ['meat', 'bomb', 'magnet', 'diamond', 'diamond', 'diamond'];
+        const dropTypes = modId === 'treasure_land'
+          ? ['diamond', 'diamond', 'magnet', 'bomb']
+          : ['meat', 'bomb', 'magnet', 'diamond', 'diamond', 'diamond'];
         const t = dropTypes[Math.floor(Math.random() * dropTypes.length)];
-        items.push({ x: c.x, y: c.y, type: t, radius: 16, amount: 12 + selectedStage * 2 });
+        const mult = (modId === 'diamond_rush' || modId === 'treasure_land') ? 2 : 1;
+        items.push({ x: c.x, y: c.y, type: t, radius: 16, amount: (12 + selectedStage * 2) * mult });
         crates.splice(i, 1);
       }
     }
@@ -605,6 +641,20 @@ function update() {
   if (cameraShake > 0) cameraShake--;
   if (player.ultActiveTimer > 0) player.ultActiveTimer--;
   if (player.invulnTimer > 0) player.invulnTimer--;
+
+  const modId = activeStageModifier ? activeStageModifier.id : 'normal';
+
+  if (modId === 'meteor_storm' && frameCount % 90 === 0 && enemies.length > 0) {
+    const t = enemies[Math.floor(Math.random() * enemies.length)];
+    if (t) {
+      addUltEffect('twinlance_meteor', t.x, t.y, 24);
+      spawnParticles(t.x, t.y, '#ff9100', 18, 7);
+      slashes.push({ x: t.x, y: t.y, radius: 95, isShockwave: true, life: 12, maxLife: 12 });
+      for (const e of enemies) {
+        if (Math.hypot(e.x - t.x, e.y - t.y) < 95 + e.radius) damageEnemy(e, player.baseDamage * 3.5);
+      }
+    }
+  }
 
   if (ultCutin && ultCutin.timer > 0) {
     ultCutin.timer--;
@@ -747,12 +797,11 @@ function update() {
   const baseRate = gameMode === 'hyper' ? 14 : Math.max(10, 23 - Math.floor(selectedStage * 0.28));
   const spawnRate = finalBossSpawned ? 36 : Math.max(5, baseRate - Math.floor(elapsedSec / 6));
   if (frameCount % spawnRate === 0 && enemies.length < 150) spawnEnemy();
-  if (frameCount % 280 === 0 && crates.length < 8) spawnCrate();
+  const crateInterval = modId === 'treasure_land' ? 160 : 280;
+  if (frameCount % crateInterval === 0 && crates.length < 12) spawnCrate();
 
   const spdMult = 1 + skillState.ammoThruster * 0.15;
-
-  const activeCd = (player.ultActiveTimer > 0 && ['shotgun', 'voidgloves'].includes(player.weaponId))
-    ? 6 : player.attackCooldown;
+  const activeCd = (player.ultActiveTimer > 0 && ['shotgun', 'voidgloves'].includes(player.weaponId)) ? 6 : player.attackCooldown;
 
   player.attackTimer++;
   if (player.attackTimer >= activeCd) {
@@ -1192,9 +1241,8 @@ function update() {
 
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
-    if (b.isBrick) {
-      b.vy += 0.35;
-    } else if (b.isBoomerang && b.life < b.maxLife * 0.55) {
+    if (b.isBrick) b.vy += 0.35;
+    else if (b.isBoomerang && b.life < b.maxLife * 0.55) {
       const a = Math.atan2(player.y - b.y, player.x - b.x);
       b.vx = Math.cos(a) * 10; b.vy = Math.sin(a) * 10;
     } else if (b.isHomingSword && enemies.length > 0 && frameCount % 8 === 0) {
@@ -1229,9 +1277,9 @@ function update() {
     const e = enemies[i];
     if (e.isBoss) activeBoss = e;
     if (e.hitFlash > 0) e.hitFlash--;
-    if (e.slowTimer > 0) e.slowTimer--;
+    if (e.slowTimer > 0 && modId !== 'frost_world') e.slowTimer--;
 
-    const slowFactor = e.slowTimer > 0 ? 0.5 : 1.0;
+    const slowFactor = (e.slowTimer > 0 || modId === 'frost_world') ? 0.55 : 1.0;
     const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
 
@@ -1251,9 +1299,8 @@ function update() {
 
     if (e.kind === 'laserBot') {
       e.chargeTimer++;
-      if (e.chargeTimer < 80) {
-        e.aimAngle = angle;
-      } else if (e.chargeTimer === 95) {
+      if (e.chargeTimer < 80) e.aimAngle = angle;
+      else if (e.chargeTimer === 95) {
         playSE('boom');
         cameraShake = 8;
         for (let step = 1; step <= 8; step++) {
@@ -1282,7 +1329,7 @@ function update() {
           });
         }
         if (enemies.length < 120) {
-          const sInfo = getStageInfo(selectedStage);
+          const sInfo = getStageInfo(selectedStage, activeStageTheme);
           enemies.push({
             x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 30,
             kind: e.kind === 'warlock' ? 'assassin' : 'normal', isBoss: false, isElite: false,
@@ -1334,8 +1381,7 @@ function update() {
             y: Math.max(-ARENA_HALF + 60, Math.min(ARENA_HALF - 60, player.y + offsetY)),
             radius: e.isFinalBoss ? 95 : 80,
             dmg: Math.floor((e.isFinalBoss ? 42 : 30) * e.atkMult),
-            timer: 55,
-            maxTimer: 55
+            timer: 55, maxTimer: 55
           });
         }
         if (e.isFinalBoss) {
@@ -1429,6 +1475,7 @@ function update() {
     }
   }
 
+  const gemMult = modId === 'diamond_rush' ? 2 : 1;
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].hp <= 0) {
       const e = enemies[i];
@@ -1456,20 +1503,21 @@ function update() {
         screenFlash = 14;
         playSE('boom');
         items.push({ x: e.x, y: e.y, type: 'chest', radius: 22 });
-        items.push({ x: e.x + 20, y: e.y, type: 'diamond', radius: 16, amount: 60 });
-        addFloatingText(e.x, e.y - 20, 'TREASURE & 💎60!', '#ffd54f', true);
+        items.push({ x: e.x + 20, y: e.y, type: 'diamond', radius: 16, amount: 60 * gemMult });
+        addFloatingText(e.x, e.y - 20, 'TREASURE & 💎!', '#ffd54f', true);
       } else if (e.isElite) {
         playSE('levelup');
         gems.push({ x: e.x, y: e.y, value: 25, isBig: true });
         items.push({ x: e.x + 12, y: e.y, type: 'coin', radius: 14 });
-        items.push({ x: e.x - 14, y: e.y, type: 'diamond', radius: 15, amount: 25 });
-        addFloatingText(e.x, e.y - 20, 'ELITE 💎25 DROP!', '#00e5ff', true);
+        items.push({ x: e.x - 14, y: e.y, type: 'diamond', radius: 15, amount: 25 * gemMult });
+        addFloatingText(e.x, e.y - 20, 'ELITE 💎 DROP!', '#00e5ff', true);
       } else {
         const isStrong = ['shield', 'laserBot', 'necro', 'titan', 'assassin', 'warlock'].includes(e.kind);
         gems.push({ x: e.x, y: e.y, value: isStrong ? 14 : 4, isBig: isStrong });
         if (Math.random() < 0.16) items.push({ x: e.x + 8, y: e.y, type: 'coin', radius: 12 });
-        if (Math.random() < (isStrong ? 0.22 : 0.08)) {
-          items.push({ x: e.x - 8, y: e.y, type: 'diamond', radius: 14, amount: isStrong ? 14 : 6 });
+        const dropProb = (isStrong ? 0.22 : 0.08) * gemMult;
+        if (Math.random() < dropProb) {
+          items.push({ x: e.x - 8, y: e.y, type: 'diamond', radius: 14, amount: (isStrong ? 14 : 6) * gemMult });
         }
       }
     }
