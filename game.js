@@ -1612,7 +1612,7 @@ function handlePlayerDeath() {
     cameraShake = 18;
     playSE('levelup');
     spawnParticles(player.x, player.y, '#ffd54f', 40, 9);
-    addFloatingText(player.x, player.y - 30, '✨ REVIVE!! ✨', '#ffd54f', true);
+    addFloatingText(player.x, player.y - 30, 'REVIVE!!', '#ffd54f', true);
     for (const e of enemies) {
       if (!e.isBoss && Math.hypot(e.x - player.x, e.y - player.y) < 320) e.hp = 0;
     }
@@ -1639,7 +1639,9 @@ function triggerStageClear() {
   const title = gameMode === 'normal' ? 'STAGE ' + clearedStage + ' CLEAR!' : 'CHALLENGE CLEAR!';
   document.getElementById('result-title').innerText = title;
   document.getElementById('result-title').style.color = '#ffd54f';
-  document.getElementById('result-detail').innerHTML = '撃破数: ' + killCount + '体<br>報酬: <span style="color:#84ffff;">💎+' + gemReward + '</span> (拾得💎' + battleGems + ') / <span style="color:#ffe57f;">🪙+' + coinReward + '</span>';
+  document.getElementById('result-detail').innerHTML =
+    '撃破数: ' + killCount + '体<br>' +
+    '報酬: 💎+' + gemReward + ' (拾得💎' + battleGems + ') / 🪙+' + coinReward;
   document.getElementById('result-modal').style.display = 'flex';
 }
 
@@ -1653,7 +1655,9 @@ function triggerGameOver() {
 
   document.getElementById('result-title').innerText = 'GAME OVER';
   document.getElementById('result-title').style.color = '#ff5252';
-  document.getElementById('result-detail').innerHTML = '生存時間: ' + document.getElementById('time-text').innerText.split(' ')[0] + ' / 撃破数: ' + killCount + '体<br>獲得: <span style="color:#84ffff;">💎+' + gemBonus + '</span> (拾得💎' + battleGems + ') / <span style="color:#ffe57f;">🪙+' + battleCoins + '</span>';
+  document.getElementById('result-detail').innerHTML =
+    '撃破数: ' + killCount + '体<br>' +
+    '獲得: 💎+' + gemBonus + ' (拾得💎' + battleGems + ') / 🪙+' + battleCoins;
   document.getElementById('result-modal').style.display = 'flex';
 }
 
