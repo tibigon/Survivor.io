@@ -1,10 +1,8 @@
-// スキル選択・進化・宝箱ルーレット・一時停止管理（Ver.7.0 全14武器対応・フリーズ完全防止）
+// スキル選択・進化・宝箱ルーレット・一時停止管理（元の星マークUI復元＋フリーズ防止）
 
 const SKILL_POOL = [
-  // メイン武器強化
   { id: 'mainWeapon', type: 'active', name: 'メイン武器強化', icon: '⚔️', maxLv: 5, desc: '装備中のメイン武器の攻撃力・発射数UP' },
 
-  // サブ攻撃スキル（ペアのパッシブとLV5で赤進化！）
   { id: 'guardian', type: 'active', name: 'ガーディアン', icon: '🌀', maxLv: 5, evoName: 'ディフェンダー', evoIcon: '🔴', evoPair: 'exoBracer', desc: '周囲を回転する刃（強化外骨骼で赤進化）' },
   { id: 'lightning', type: 'active', name: '雷発生器', icon: '⚡', maxLv: 5, evoName: '狂雷バッテリー', evoIcon: '🌩️', evoPair: 'rapid', desc: 'ランダムな敵に落雷（エネルギーキューブで進化）' },
   { id: 'molotov', type: 'active', name: '火炎瓶', icon: '🔥', maxLv: 5, evoName: '青い炎の海', evoIcon: '💠', evoPair: 'oilBond', desc: '地面に炎の海を展開（成金オイルで青炎進化）' },
@@ -16,7 +14,6 @@ const SKILL_POOL = [
   { id: 'soccer', type: 'active', name: 'サッカーボール', icon: '⚽', maxLv: 5, evoName: '量子ボール', evoIcon: '🟣', evoPair: 'sportShoes', desc: '画面内を高速バウンド（スニーカーで分裂進化）' },
   { id: 'forceField', type: 'active', name: 'フォースフィールド', icon: '🟢', maxLv: 5, evoName: '圧制の領域', evoIcon: '🟣', evoPair: 'roninArmor', desc: '周囲の敵に持続ダメージ＆鈍足（浪人の鎧で進化）' },
 
-  // パッシブ（補助）スキル
   { id: 'rapid', type: 'passive', name: 'エネルギーキューブ', icon: '🧊', maxLv: 5, desc: '全武器の攻撃クールダウン短縮' },
   { id: 'might', type: 'passive', name: '強力銃弾', icon: '💥', maxLv: 5, desc: '全攻撃のダメージ +15%' },
   { id: 'heart', type: 'passive', name: 'フィットネスガイド', icon: '❤️', maxLv: 5, desc: '最大HP +25% ＆ 即時回復' },
@@ -33,10 +30,23 @@ function getMainWeaponMeta() {
   if (typeof GEAR_MASTER !== 'undefined' && player && player.weaponId && GEAR_MASTER[player.weaponId]) {
     return GEAR_MASTER[player.weaponId];
   }
-  return {
-    id: 'kunai', name: 'クナイ', icon: '🗡️',
-    evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll'
-  };
+  return { id: 'kunai', name: 'クナイ', icon: '🗡️', evoName: '幽霊手裏剣', evoIcon: '💠', evoPair: 'xpScroll' };
+}
+
+function getPairIcon(pairId) {
+  const found = SKILL_POOL.find(s => s.id === pairId);
+  return found ? found.icon : '✨';
+}
+
+function renderStars(nextLv, isEvo) {
+  if (isEvo) {
+    return '<span style="color:#ff1744; font-size:12px; letter-spacing:1px;">★★★★★</span>';
+  }
+  let s = '';
+  for (let i = 1; i <= 5; i++) {
+    s += i <= nextLv ? '<span style="color:#ffd54f;">★</span>' : '<span style="color:#546e7a;">☆</span>';
+  }
+  return '<span style="font-size:12px; letter-spacing:1px;">' + s + '</span>';
 }
 
 function getAvailableSkillChoices(count = 3) {
@@ -52,16 +62,19 @@ function getAvailableSkillChoices(count = 3) {
         if (curLv >= 5 && pairLv >= 1) {
           candidates.push({
             ...sk,
-            name: '【赤進化】' + (mainMeta.evoName || '究極武器'),
+            name: mainMeta.evoName || '究極武器',
             icon: mainMeta.evoIcon || '🌟',
-            desc: 'メイン武器が究極のイボルブ形態へ覚醒！',
+            desc: '【究極進化】限界突破した真の力を解放！',
+            nextLv: 6,
             isEvo: true
           });
         } else if (curLv < 5) {
           candidates.push({
             ...sk,
-            name: mainMeta.name + ' (Lv.' + (curLv + 1) + ')',
+            name: mainMeta.name,
             icon: mainMeta.icon || '⚔️',
+            pairIcon: getPairIcon(mainMeta.evoPair),
+            nextLv: curLv + 1,
             isEvo: false
           });
         }
@@ -79,9 +92,10 @@ function getAvailableSkillChoices(count = 3) {
       if (canEvo) {
         candidates.push({
           ...sk,
-          name: '【赤進化】' + sk.evoName,
+          name: sk.evoName,
           icon: sk.evoIcon,
-          desc: '条件達成！超強力な進化武器へ覚醒！',
+          desc: '【赤進化】条件達成！超強力な進化武器へ覚醒！',
+          nextLv: 6,
           isEvo: true
         });
         return;
@@ -91,7 +105,8 @@ function getAvailableSkillChoices(count = 3) {
     if (curLv < sk.maxLv) {
       candidates.push({
         ...sk,
-        name: sk.name + ' (Lv.' + (curLv + 1) + ')',
+        pairIcon: sk.evoPair ? getPairIcon(sk.evoPair) : null,
+        nextLv: curLv + 1,
         isEvo: false
       });
     }
@@ -99,8 +114,8 @@ function getAvailableSkillChoices(count = 3) {
 
   if (candidates.length === 0) {
     return [
-      { id: 'bonus_meat', name: '特上ステーキ', icon: '🍖', desc: 'HPを50%回復する', isEvo: false },
-      { id: 'bonus_gold', name: '黄金の財宝', icon: '🪙', desc: 'バトルコイン +200 ＆ 💎 +20 獲得', isEvo: false }
+      { id: 'bonus_meat', name: '特上ステーキ', icon: '🍖', desc: 'HPを50%回復する', nextLv: 1, isEvo: false },
+      { id: 'bonus_gold', name: '黄金の財宝', icon: '🪙', desc: 'バトルコイン +200 ＆ 💎 +20 獲得', nextLv: 1, isEvo: false }
     ];
   }
 
@@ -185,7 +200,7 @@ function applySkillChoice(choice) {
   }
 }
 
-function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
+function openSkillModal(titleText = 'LEVEL UP！') {
   try {
     const modal = document.getElementById('skill-modal');
     const titleEl = document.getElementById('modal-title');
@@ -209,11 +224,17 @@ function openSkillModal(titleText = 'LEVEL UP！スキル選択') {
     choices.forEach(ch => {
       const card = document.createElement('div');
       card.className = 'skill-card' + (ch.isEvo ? ' evo-card' : '');
+      const starsHtml = renderStars(ch.nextLv, ch.isEvo);
+      const evoBadge = ch.isEvo
+        ? '<span style="background:#ff1744;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;">EVOLVE</span>'
+        : (ch.pairIcon ? '<span style="font-size:10px;color:#90caf9;margin-left:6px;">進化:' + ch.pairIcon + '</span>' : '');
+
       card.innerHTML =
         '<div class="skill-icon">' + ch.icon + '</div>' +
-        '<div class="skill-info">' +
-        '<h3>' + ch.name + '</h3>' +
-        '<p>' + ch.desc + '</p>' +
+        '<div class="skill-info" style="flex:1;">' +
+        '<h3>' + ch.name + evoBadge + '</h3>' +
+        '<div>' + starsHtml + '</div>' +
+        '<p style="margin-top:2px;">' + ch.desc + '</p>' +
         '</div>';
       card.onclick = () => {
         applySkillChoice(ch);
